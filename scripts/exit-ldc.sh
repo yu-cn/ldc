@@ -6,7 +6,8 @@
 # 安全：默认打印全计划；非交互（非 tty）且无 --yes 自动降级为预演零变更——执行加 --yes。
 # 红线（对齐 WDC）：共享资源不卸（libatomic1/fontconfig/curl/wget 等公共库与工具、NF 字体——
 #   卸之伤及无关软件）；语言数据面不动（mise/uv 的 runtime/venv/cache、Docker 卷与镜像）；
-#   可选包组（desktop-apps/media-doc）指名装的自管不在退出面；Docker 引擎打印指引不代跑。
+#   可选包组（media-doc/etckeeper）指名装的自管不在退出面；桌面应用域（desktop-apps，ADR-0008）与
+#   Docker 引擎同列——用户直接在用，打印指引不代卸（ADR-0024 修订二）。
 set -uo pipefail
 SELF="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 # shellcheck source=scripts/lib/common.sh
@@ -52,7 +53,7 @@ if [ "$KEEP_TOOLS" -eq 0 ]; then
     step '二进制卸载' INFO "uv/uvx/mise/starship/lazygit（$HOME/.local/bin；mise 数据 $HOME/.local/share/mise 不动——数据面）"
     step 'env.sh 事实文件' INFO "$HOME/.config/ldc/env.sh（dotfiles 落点处置后无人再读——随删）"
     step 'dotfiles 落点处置' INFO '有 .bak 还原原文件（ADR-0015 同款）、无则删；ldc 链接删除（放最后——本命令正用它）'
-    step '不碰' INFO '可选包组（desktop-apps/media-doc 自管）· Docker 引擎与卷/镜像（指引不代跑）· mise/uv 数据面 · NF 字体（共享）'
+    step '不碰' INFO '可选包组（指名装自管）· 桌面应用域 code/Chrome/ibus-rime（指引不代卸）· Docker 引擎与卷/镜像（指引不代跑）· mise/uv 数据面 · NF 字体（共享）'
 fi
 step '状态删除' INFO "$HOME/.local/state/ldc/（渲染账本+收敛账本）+ $HOME/.ldc 指针 + $HOME/.local/bin/ldc 链接"
 [ "$DRY" -eq 1 ] && { step '预演' OK '以上为计划预演，未做任何变更（CI/脚本执行加 --yes）'; exit 0; }
@@ -102,6 +103,9 @@ if [ "$KEEP_TOOLS" -eq 0 ]; then
         fi
     done < <(dotfiles_map_entries)
     step 'Docker 引擎' INFO '不代跑——指引：sudo apt-get remove docker-ce docker-ce-cli（卷/镜像数据保留于 /var/lib/docker）'
+    # 桌面应用域（desktop-apps）与 Docker 引擎同列不代卸——指引到 undo 表的手工撤销配方；
+    # 仅桌面栈机器打印（headless/WSL/容器无此域，与安装面同读 desktop_stack_present）
+    desktop_stack_present && step '桌面应用域' INFO '不代卸——指引见 docs/undo-table.md「桌面应用域」'
 fi
 
 phase '退出 4/4 · 状态删除'

@@ -40,9 +40,21 @@ gsettings reset <schema> <key>    # 每声明行一条；无桌面会话跳过
 
 输入源/rime 词库（`~/.config/ibus/rime`）属机器自留地，不碰。
 
+## 桌面应用域（desktop-apps——`ldc exit` 不代卸，手工撤销）
+
+桌面栈机器由 bootstrap 自动装（ADR-0008），是用户日常在用的浏览器 / 编辑器 / 输入法——与 Docker 引擎同列「指路不代跑」（ADR-0024 修订二），`exit` 不动。手工撤销（先按上节回 gsettings 的输入源声明，再卸 ibus-rime）：
+
+```bash
+sudo apt-get remove -y --purge code google-chrome-stable ibus-rime
+sudo rm -f /etc/apt/sources.list.d/vscode.list /etc/apt/keyrings/microsoft.gpg \
+           /etc/apt/sources.list.d/google-chrome.list /etc/apt/keyrings/google.gpg   # 两家厂商源（源行 + keyring）
+```
+
+VSCode / Chrome 的用户配置与 rime 词库（`~/.config/ibus/rime`）属机器自留地，不碰。
+
 ## Docker / 状态 / 不碰面
 
-- **Docker 引擎**：不代跑（ADR-0024）——`sudo apt-get remove docker-ce docker-ce-cli`；卷/镜像保留于 `/var/lib/docker`
+- **Docker 引擎**：不代跑（ADR-0024）——`sudo apt-get remove docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin`（安装面同列五件）+ 官方源两件（`/etc/apt/sources.list.d/docker.list`、`/etc/apt/keyrings/docker.gpg`——本仓写入面，ADR-0019；在位才删）；卷/镜像保留于 `/var/lib/docker`
 - **状态**：`~/.local/state/ldc/`（渲染+收敛账本）、`~/.ldc` 指针、`~/.config/ldc/env.sh`（事实文件；`--keep-tools` 不删——bashrc 落点仍在位）——删
-- **可选包组**（desktop-apps / media-doc）：指名装属自管，不在退出面
+- **可选包组**（media-doc / etckeeper）：指名装属自管，不在退出面
 - **NF 字体**（`~/.local/share/fonts/JetBrainsMono-NF`）：共享资源不卸（对齐 WDC 红线）

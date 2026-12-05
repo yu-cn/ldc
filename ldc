@@ -66,7 +66,7 @@ print_topic_help() {
 T2 完整退出（默认）：apt 核心域卸载（含 gh；共享资源豁免：libatomic1/fontconfig/curl/wget）+ gh 官方源清理
 + uv/mise/starship/lazygit 二进制卸载（数据面 runtime/venv/cache 不动）+ dotfiles 落点（.bak 还原/无则删）
 + 状态删除（账本/指针/ldc 链接/env.sh）。--keep-tools=T1 只删状态。默认预演（非 tty 自动）——执行加 --yes。
-不代跑：Docker 引擎（指引）、可选包组（自管）、NF 字体（共享资源）。幂等失败重跑。' ;;
+不代跑：Docker 引擎、桌面应用域 code/Chrome/ibus-rime（均打印指引）、可选包组（自管）、NF 字体（共享资源）。幂等失败重跑。' ;;
             log) echo 'ldc log [N] — 最近一次 bootstrap 日志尾部（默认 40 行）' ;;
             *) cat <<'EOF'
 ldc — LDC 开发环境一键工具（裸命令只读快照；仓库在 ~/.ldc 指向的路径）
