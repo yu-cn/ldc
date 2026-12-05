@@ -127,7 +127,7 @@ else
     pstep 'docker 组' PLAN '将把调用用户加入 docker 组（重新登录生效）'
 fi
 
-phase '4/6 · user 工具（uv / mise / starship / lazygit / 字体 / 扩展）'
+phase '4/6 · user 工具（uv / mise / starship / lazygit / 字体）'
 UV_VERSION="$(pin_of uv-version)" || exit 1
 uv_bin="$HOME/.local/bin/uv"
 if [ -x "$uv_bin" ] && version_matches "$("$uv_bin" --version 2>/dev/null || true)" "$UV_VERSION"; then
@@ -173,14 +173,10 @@ else
         pstep '字体' PLAN "将安装 v$NF_VERSION"
     fi
 fi
-# VSCode 扩展让位原生设置同步（ADR-0023）——不再投影清单安装，账号态归同步
-pstep 'VSCode 扩展' SKIP '让位原生设置同步（ADR-0023）——登录 VSCode 后自动恢复'
-
 phase '5/6 · dotfiles 与身份'
 while IFS='|' read -r name tmpl target _gate mode; do
     render_plan "$name" "$ROOT/$tmpl" "$HOME/$target" "$mode"
 done < <(dotfiles_map_entries)
-desktop_stack_present || pstep 'VSCode 配置渲染' SKIP '非桌面机器形态（ADR-0008）'
 if [ -e "$HOME/.bashrc.local" ]; then
     pstep '.bashrc.local' OK '自留地在位（机主维护）'
 else

@@ -107,8 +107,6 @@ if ! desktop_stack_present; then
 else
     assert_that 'JetBrainsMono NF 字体目录' '重跑 bootstrap（user 工具阶段）' \
         '[ -n "$(ls -A "$HOME/.local/share/fonts/JetBrainsMono-NF" 2>/dev/null)" ]'
-    # VSCode 扩展让位原生设置同步（ADR-0023）——不再断言清单，账号态归同步
-    step 'VSCode 扩展清单' SKIP '让位原生设置同步（ADR-0023）'
     if ! desktop_session_reachable; then
         step 'gsettings 读值比对' SKIP '无图形会话——登录 GNOME 桌面后重跑 bootstrap'
     elif [ "$QUICK" -eq 1 ]; then

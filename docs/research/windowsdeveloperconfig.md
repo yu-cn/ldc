@@ -4,6 +4,8 @@
 > wdc 的 `docs/research/windowsdeveloperconfig.md`（2026-10-19，一手核实），本笔记只记
 > LDC 对标面的结论，不重复深版内容。上游后续事实以本仓 `scripts/check-upstream.sh`
 > 的基线（docs/upstream-baseline.json）与账本（docs/upstream-ledger.md）为当前事实源。
+>
+> **措辞说明（2026-11-07）**：wsl-comfort 已定性为参考资源而非 LDC 的上游（[ADR-0014 补记](../adr/0014-upstream-tracking.md)）——下文「上游」一律按「参考资源」读，调研正文保留当时原貌。
 
 ## LDC 的对标面
 

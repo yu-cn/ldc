@@ -238,10 +238,9 @@ else
     fail=$((fail + 1))
 fi
 # bashrc 事实外置契约自测（ADR-0015）：模板只经 env.sh 取工具布局事实——不得再硬编码
-# vp env 候选路径（vp 已退役，防回潮）/ fzf 示例路径（上游换布局只改安装器，改回来即违约）
+# fzf 示例路径（上游换布局只改安装器，改回来即违约）
 br_ok=1
 grep -q '.config/ldc/env.sh' "$ROOT/dotfiles/linux/bashrc" || br_ok=0
-grep -q 'vite-plus/env' "$ROOT/dotfiles/linux/bashrc" && br_ok=0
 grep -q 'doc/fzf/examples' "$ROOT/dotfiles/linux/bashrc" && br_ok=0
 if [ "$br_ok" -eq 1 ]; then
     step 'bashrc 事实外置契约自测（ADR-0015）' OK '仅 source env.sh，无硬编码工具路径'

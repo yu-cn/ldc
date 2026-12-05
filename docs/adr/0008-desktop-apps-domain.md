@@ -10,3 +10,5 @@
 - **Chrome 偏好不管**：managed policies JSON 等（YAGNI，等真有跨机不一致痛点再加）。拒绝的替代：管到偏好层（面扩大到 /etc 策略文件，v1 收益不成比例）。
 
 **补记（2026-10-24，WDC 工单32 迁移验收实录）**：本 ADR 原文「WSL 自动整域跳过」的门禁假设被 WSLg 打破——WSLg 机器 `have gsettings` 为真，桌面应用域误激活：委托迁移时装进了 code/chrome，且 WSL 里 `code --install-extension` 全数失败（CLI 不可用）。裁定：**WSL 不装 Linux 桌面软件，即便有 WSLg**（GUI 由 Windows 侧承载，WSL 内 gsettings 只服务 Linux GUI 兼容层）。门禁从 `have gsettings` 收紧为 `desktop_stack_present()`（gsettings 在位 **且非 WSL 内核**，common.sh 单一来源），安装面（desktop-apps/字体/VSCode 配置链接/扩展）、断言面（verify 桌面域）、`root_stage_complete`、apply-desktop 四处同口径。判定用 `/proc/sys/kernel/osrelease` 含 microsoft（官方标记，只读不依赖环境变量）——拒绝 `$WSL_DISTRO_NAME` 等环境变量（非交互上下文不可靠，同 ADR-0005 拒 `$DISPLAY` 之理）。
+
+**补记（2026-12-05 注；决策见 [ADR-0023](0023-vscode-handoff-native-sync.md)）**：本文「VSCode 深度接管」条款已被整体取代——扩展清单（2026-11-21）与 settings/keybindings 落点（2026-11-22）全让位 VSCode 原生设置同步，账号是事实源；「首次启动必须关 Settings Sync」自此反转为应开启同步。仍然有效：厂商 apt 源机制、`desktop_stack_present()` 门禁、schema 存在性降级、Chrome 偏好不管、code 本体照装。

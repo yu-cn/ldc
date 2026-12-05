@@ -1,19 +1,19 @@
 # AGENTS.md — 在本仓库干活的 agent 请先读
 
-LDC：一条命令把 Ubuntu/Debian 机器收敛到声明状态（幂等、可重放、可迁移），思路与结构对齐 [WDC](https://github.com/yu-cn/wdc)。
+LDC：一条命令把 Ubuntu/Debian 机器收敛到声明状态（幂等、可重放、可迁移），思路与结构对齐 [WDC](https://github.com/yu-cn/wdc)。默认姿态是**一次性配置**（ADR-0022）：bootstrap 跑一次即休眠，更新与回归皆为显式手动行为——漂移是合法状态，不做日常纠察；完整退出走 `ldc exit`（ADR-0024）。
 
 ## 语言与风格
 
 - 文档、脚本注释、脚本输出**全中文**（对齐 WDC 习惯）；bash 脚本 `#!/usr/bin/env bash` + `set -uo pipefail`
 - 例外：`.githooks/pre-commit` 为有意的 POSIX `sh`（钩子在最小环境也要能跑），不套用 bash 条款
 - 输出口径统一走 `scripts/lib/common.sh` 的 `phase` / `step`（与 bootstrap/verify 同一观感）
-- 提交信息遵循 Conventional Commits 1.0.0，完整开发规范（分支提交 / 工单 / ADR / 关卡 / 发布 / 双仓统筹）见 [CONTRIBUTING.md](CONTRIBUTING.md)（对外）与 [docs/dev-standard.md](docs/dev-standard.md)（对内，双仓同源、主作者位 LDC）——本文只留红线级摘要：feat/fix 驱动版本号（v0.x 破坏性走 MINOR）、已推送历史不回改（tag 锚定）、锚点走正文或 trailer 脚注
+- 提交信息遵循 Conventional Commits 1.0.0，完整开发规范（分支提交 / 工单 / ADR / 关卡 / 发布 / 双仓统筹）见 [CONTRIBUTING.md](CONTRIBUTING.md)（对外）与 [docs/dev-standard.md](docs/dev-standard.md)（对内，双仓同源、主作者位 LDC）——本文只留红线级摘要：feat/fix 驱动版本号（v0.x 破坏性走 MINOR，1.0.0 起走 MAJOR）、已推送历史不回改（tag 锚定）、锚点走正文或 trailer 脚注
 - ADR 风格：短、含取舍与「拒绝的替代」；新决策先写 ADR 再动代码
 
 ## 结构速览
 
 - `configs/` 声明式层（清单与版本钉子；可选包组平铺其中——指名安装、不进断言，ADR-0010） · `scripts/` 编排层 · `dotfiles/` dotfiles 层（ADR-0002；落点渲染拷贝见 ADR-0015，落点映射单一来源在 `scripts/lib/common.sh` 的 `dotfiles_map`）
-- `bootstrap.sh` 唯一入口 · `validate.sh` 无副作用校验 · `ldc` CLI · `scripts/verify-machine.sh` 机器断言 · `scripts/plan-machine.sh` 干跑预演（只读）
+- `bootstrap.sh` 唯一入口（`scripts/get.sh` 远程一键引导，转发它）· `validate.sh` 无副作用校验 · `ldc` CLI · `scripts/verify-machine.sh` 机器断言 · `scripts/plan-machine.sh` 干跑预演（只读）· `scripts/audit-machine.sh` 清单准入对账 · `scripts/triage-dotfiles-drift.sh` 落点漂移分流 · `scripts/check-upstream.sh` 参考资源对账 · `scripts/exit-ldc.sh` 退出执行体（`ldc exit`，ADR-0024）
 - `CONTRIBUTING.md` 对外贡献指南 · `docs/dev-standard.md` 内部开发规范（双仓同源，主作者位 LDC，ADR-0012） · `docs/changelog-standard.md` CHANGELOG 格式规范（Keep a Changelog 2.0.0 中文化改造版，双仓同源，主作者位 LDC）
 
 ## 姊妹仓库 WDC 统筹（ADR-0007）
@@ -22,12 +22,12 @@ LDC 与 WDC 同主人关联项目，改动需跨仓库统筹：
 
 - **Linux 侧模板主作者位在 LDC**：`dotfiles/linux/` 与 WDC 的 `dotfiles/wsl/` 是同源拷贝，WDC 侧已冻结待退役——改 Linux 侧 shell/git/提示符习惯只改 LDC，勿反向同步
 - **钉子同值**：跨仓同值钉子同日双改、各自记账（机制保留；随 vp 退役当前无实例——ADR-0016）
-- **WSL 委托契约**：WDC 的 WSL 阶段最终形态是调用 LDC（clone/pull → root 委托 install-packages.sh → user 委托 bootstrap.sh → 验收委托 verify --quick）；改动 bootstrap 各阶段脚本的入口契约（参数、退出码、独立可跑性）前先想 WDC 调用方
+- **WSL 委托契约**：WDC 的 WSL 阶段最终形态是调用 LDC（clone/pull → root 委托 install-packages.sh → user 委托 bootstrap.sh → 验收委托 verify --quick）；改动 bootstrap 各阶段脚本的入口契约（参数、退出码、独立可跑性）前先想 WDC 调用方；契约字面量 `[LDC_TODO=tag]` 待办标记与 `LDC_USER`（ADR-0007 补记）变更须与 WDC `scripts/wsl/setup-ubuntu.sh` 同日双改——WDC 侧按标记计数判定 exit 2 语义，散文文案不在契约内
 
 ## 红线（改动前自查）
 
 1. **版本钉子单一来源**：mise/uv/lazygit/starship/nerd-fonts 的版本只存在 `configs/*-version`，升级只改这一个文件，脚本与断言都读它（starship/uv 的 rust triple 与 lazygit 的 x86_64、mise 的 x64 资产命名例外都在 install-user-tools 调用点注释）；五钉子的 sha256 行（`sha256 [amd64|arm64] <hex>`）与版本行同文件同次更新、重算自官方 release 资产（ADR-0011）
-2. **`.bashrc.local` / `.gitconfig.local` 是机器自留地**：永不入仓库、永不覆写（已存在只提示）；nvm 属自留地，不卸载、不主动清理（LDC 是「只装不删」语义，无移除清单——WDC 的 remove-leftovers 不搬过来）
+2. **`.bashrc.local` / `.gitconfig.local` 是机器自留地**：永不入仓库、永不覆写（已存在只提示）；nvm 属自留地，不卸载、不主动清理（bootstrap 收敛面是「只装不删」语义，无移除清单——WDC 的 remove-leftovers 不搬过来；删除面仅两处显式例外：用户显式调用的 `ldc exit` 退出 ADR-0024、vp 退役迁移豁免 ADR-0016）
 3. **git 身份不入仓库**：模板经 `[include] path = ~/.gitidentity` 引用；占位文件的 name/email 必须保持注释态（这是「未填则拒提交」护栏生效的前提）
 4. **dotfiles 落点是模板的渲染拷贝**（ADR-0015，2026-10-25 反转原「符号链接」条款）：机器与仓库只在 bootstrap 收敛时耦合——落点漂移=机器侧直改落点或模板未重渲染；verify 内容断言暴露、triage 分流（吸收=落点回写模板并显式暂存 / 还原=自模板重渲染）；覆盖落点前必备份 `.bak`（绝不静默丢弃机器侧内容）；改模板须重跑 bootstrap / ldc sync 才生效
 5. **不替用户做首次 commit**：身份未填时提交会造出占位作者污染历史；交接命令见 README/AGENTS 惯例

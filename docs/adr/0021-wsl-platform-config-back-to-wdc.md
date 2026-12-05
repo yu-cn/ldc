@@ -1,5 +1,7 @@
 # wsl.conf 管理权回 WDC——WSL 平台配置集中
 
+> **编号消歧（2026-12-05 注）**：本仓有两份 ADR-0021——本份（wsl.conf 管理权回 WDC，22122a2 入库时撞号）与 [0021-convergence-ledger-fast-path.md](0021-convergence-ledger-fast-path.md)（收敛账本快速路径，74a53ad 入库）。未重编号：重编会波及已发布 CHANGELOG 版本节与跨仓引用；行文引用请带主题词或链接文件名。
+
 2026-11-14 主人定夺（起因：WDC 侧「.wslconfig 入声明」评审中追问 WSL 边界）：**WSL 平台/集成配置归 WDC**，按「配置属于谁」而非「文件落在哪个文件系统」划界。`/etc/wsl.conf` 的读者是 WSL 平台（wslservice/init），不是发行版内任何 Linux 工具——它与 Windows 侧的 `%USERPROFILE%\.wsl.conf` 同属一层。ADR-0007 的 2026-11-01 补记②（`wsl.conf` systemd=true 归本仓 install-packages.sh）随之退役。
 
 ## 决策

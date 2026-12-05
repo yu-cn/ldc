@@ -156,7 +156,6 @@ while IFS='|' read -r name tmpl target _gate mode; do
         link)   link "$ROOT/$tmpl" "$HOME/$target" ;;
     esac
 done < <(dotfiles_map_entries)
-desktop_stack_present || step 'VSCode 配置渲染' SKIP '非桌面机器形态（ADR-0008）'
 
 phase 'dotfiles · 机器数据文件（gitidentity 占位 / gitconfig.local）'
 if [ ! -e "$HOME/.gitidentity" ]; then

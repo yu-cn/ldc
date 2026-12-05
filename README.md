@@ -12,7 +12,7 @@
 
 基于 [WDC](https://github.com/yu-cn/wdc)（Windows + WSL 同思路仓库）的经验自建，独立仓库不 fork（[ADR-0001](docs/adr/0001-own-tree-not-fork-wdc.md)）。两仓为**对等的关联项目**：WDC 主管 Windows 侧，LDC 主管 Linux 侧（含 WSL Ubuntu），各自完整自闭环；WSL 的 Linux 收敛由 WDC 移交 LDC（[ADR-0007](docs/adr/0007-wdc-ldc-coordination.md)）。仓库以 [MIT](LICENSE) 开源，欢迎直接使用或 fork 改造成你自己的环境。
 
-**支持的机器形态**：Ubuntu 24.04+ / Debian 13+（双发行版 × 双架构四腿均入 CI 冒烟矩阵实证；Debian 12 缺 eza/git-delta 不在面内）· **amd64 / arm64 双架构一等公民**（[ADR-0006](docs/adr/0006-dual-arch-first-class.md)），其它架构在 bootstrap 预检即失败。WSL Ubuntu 亦属 amd64 目标可直接跑；WDC 管理的发行版按 ADR-0007 走委托路径（一个发行版只归一个管理器）；无 systemd 的 WSL 建议 `LDC_SKIP_DOCKER=1`。
+**支持的机器形态**：Ubuntu 24.04+ / Debian 13+（双发行版 × 双架构四腿均入 CI 冒烟矩阵实证；Debian 12 缺 eza/git-delta 不在面内）· **amd64 / arm64 双架构一等公民**（[ADR-0006](docs/adr/0006-dual-arch-first-class.md)），其它架构在 bootstrap 预检即失败。WSL Ubuntu 亦属 amd64 目标可直接跑；WDC 管理的发行版按 ADR-0007 走委托路径（一个发行版只归一个管理器）；无 systemd 的机器 docker 域自动跳过，systemd 生效后重跑补装。
 
 **安全与边界**：幂等重跑（已就位即跳过）· 只装不删、清单外不碰——无卸载清单，机器私有内容不受影响（[ADR-0003](docs/adr/0003-universal-core-and-machine-reserve.md)）· apt + dpkg 账本——安装即记账、卸载面可机械核销（无注册表故无需 pre-install 快照，还原对照见 [undo 表](docs/undo-table.md)）· dotfiles 落点为模板渲染拷贝——仓库缺席不影响已收敛机器；纯模板更新直接重渲染（渲染账本判定），机器侧改动覆盖前必备份 `*.bak`（[ADR-0015](docs/adr/0015-copy-render-not-symlink.md)）· Docker daemon 只做受保护合并，绝不自动重启（[ADR-0009](docs/adr/0009-docker-daemon-protected-merge.md)）。动手前想先看？`ldc plan` 干跑预演「重跑会做什么」，只读零变更。
 
@@ -49,7 +49,7 @@ cd <repo> && sudo bash scripts/install-packages.sh
 <summary><strong>首次运行你需要配合的四件事</strong></summary>
 
 1. **root 阶段交接**——sudo 需密码时按末尾打印的命令手动执行（agent/CI 无法替你输密码）
-2. **填写身份**——bootstrap 生成 `~/.gitidentity` 占位后，填上**本机**的 git name/email（占位未填则 git 拒绝提交，这是防错护栏），然后做首次 commit：`git add -A && git commit -m "Initial LDC scaffold"`
+2. **填写身份**——bootstrap 生成 `~/.gitidentity` 占位后，填上**本机**的 git name/email（占位未填则 git 拒绝提交，这是防错护栏）
 3. **桌面域**——有 GNOME 的机器在 SSH 上下文会 SKIP，登录桌面会话后重跑 `bash bootstrap.sh`（或 `ldc sync`）应用 gsettings 与字体
 4. **登录 VSCode 同步**（桌面应用域机器）——扩展/设置/键位属账号态，仓库只装本体（[ADR-0023](docs/adr/0023-vscode-handoff-native-sync.md)）：首次启动 VSCode 登录账号并开启「设置同步」，云端配置自动恢复
 
@@ -105,7 +105,7 @@ dotfiles/   dotfiles 层：linux / shared 两处，渲染拷贝安装（覆盖�
 ```
 
 - git 身份不入仓库：模板 include 每机本地的 `~/.gitidentity`
-- Node 全权归 **mise**（钉 2026.10.25），Python 全权归 **uv**（钉 0.13.6）；机器已有运行时管理器（nvm 等）属自留地，共存不卸
+- Node 全权归 **mise**（钉 [configs/mise-version](configs/mise-version)），Python 全权归 **uv**（钉 [configs/uv-version](configs/uv-version)）；机器已有运行时管理器（nvm 等）属自留地，共存不卸
 - shell 机器自留地：`~/.bashrc.local`（模板最末尾加载，别名可覆盖模板）
 - 桌面域按需启用：无 D-Bus 会话自动 SKIP，不制造假 FAIL
 

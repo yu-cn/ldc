@@ -22,7 +22,7 @@
 | **root 阶段** | 需提权的系统层：apt 清单核销 + gh 官方源 + Docker 官方 apt 源（`install-packages.sh`，可独立 sudo；ADR-0019） |
 | **user 阶段** | 免提权的用户层：uv / mise / starship / lazygit / 字体 + dotfiles |
 | **交接命令** | sudo 需密码时 bootstrap 末尾打印的单条手工命令（ADR-0004）；exit 2 = 有待办 |
-| **写穿** | 机器侧工具直改落点渲染物（VSCode / gh auth setup-git 等）；ADR-0015 后仓库不受污染，triage 负责分流 |
+| **写穿** | 机器侧工具直改落点渲染物（gh auth setup-git 等）；ADR-0015 后仓库不受污染，triage 负责分流 |
 | **分流（triage）** | 落点漂移的逐文件处置：吸收=落点回写模板（显式路径暂存）/ 还原=自模板重渲染（ADR-0015） |
 | **落点内容断言** | verify 的「落点与模板一致」检查（ADR-0015：断效果不断实现，取代旧「防写穿断言」的 readlink+HEAD 比对） |
 | **落点映射（dotfiles_map）** | `common.sh` 单一来源的「模板→落点」映射，安装/断言/预演/分流/快照五方共读（对齐 WDC dotfiles-map.ps1） |
@@ -31,5 +31,5 @@
 | **渲染账本（rendered.sha256）** | `~/.local/state/ldc/rendered.sha256`：上次渲染时各落点的内容指纹（sha256sum 兼容格式，可丢自愈）；`drift_direction` 据此判漂移方向（template-update/machine/both/unknown），纯模板更新重渲染免 .bak（ADR-0015 补注） |
 | **LDC_SMOKE** | 容器冒烟降级开关：身份断言降为存在性检查（占位即过） |
 | **LDC_TODO** | bootstrap exit 2 待办明细行尾的机器标记 `[LDC_TODO=tag]`（root-handoff / desktop / git-identity）：委托方 WDC 按标记判定语义，字面量属委托契约、变更同日双改（ADR-0007） |
-| **LDC_SKIP_DOCKER** | 跳过 docker 域（CI 容器无 systemd，装了也跑不起来） |
+| **LDC_SKIP_DOCKER** | 跳过 docker 域的外部覆盖（CI 冒烟显式使用）；无 systemd 的机器由 `docker_skipped()` 自跳，无需设置 |
 | **运行锁** | bootstrap 收敛进程持有的 flock 文件锁（`${XDG_RUNTIME_DIR:-/tmp}/ldc-bootstrap-$UID.lock`）：同一时刻只允许一个收敛会话（bootstrap / `ldc sync`），后来者 exit 1 让路；持锁进程崩溃由内核自动释放（ADR-0013） |

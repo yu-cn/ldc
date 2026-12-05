@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2088  # 标签文案中的 ~/ 是显示约定不参与展开；真实路径展开一律用 $HOME
 # triage-dotfiles-drift.sh — dotfiles 落点漂移分流（交互式；ADR-0015 渲染模型）
-# 漂移 = 落点渲染物 ≠ 仓库模板（机器侧工具直改落点：VSCode / gh auth setup-git 等，仓库不受污染）。
+# 漂移 = 落点渲染物 ≠ 仓库模板（机器侧工具直改落点：gh auth setup-git 等，仓库不受污染）。
 # 逐文件给出处置入口（ADR-0003 判据：每台机器都该有的进模板，机器噪声还原）：
 #   吸收(a) = 落点内容回写模板并显式路径暂存（稍后 commit；「禁 git add -A」红线不变）
 #   还原(r) = 丢弃机器改动，自模板重渲染

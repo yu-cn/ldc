@@ -30,3 +30,7 @@ v0.1.0 后的优化盘点（P1/P2 打包）：三项一致性欠账 + 三项有�
 - [x] CI（run 40055310121）三腿全绿：**handoff: success**（非 root + 需密码 sudo → 断言 exit 2 + 交接命令，ADR-0004 首次 CI 实证）+ 双架构冒烟不受影响
 - starship 资产命名第三种约定入档：amd64→x86_64-unknown-linux-gnu、arm64→aarch64-unknown-linux-musl（aarch64 只发 musl 静态包，glibc 直接可用）
 - HANDOFF.md 已删（历史在首提）；AGENTS/GLOSSARY 钉子与移除清单措辞已修正
+
+## 核查注记（2026-12-05）
+
+- **P2-4「dotfiles 漂移开终端提示」在本仓历史中查无实现**：f5a8610（本票对应提交）不含 `dotfiles/linux/bashrc` 改动，该模板前后版本相同；全历史 `dotfiles/` 下也没有含「漂移」字样的模板。上文验收与实录的「正反例实测」无从对应本仓代码——可能落在当时机器上的未提交改动或 WDC 侧 wsl 模板拷贝，未可考。原貌保留（工单即档案），引用本票时请勿把 P2-4 当作已落地能力。

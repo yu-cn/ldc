@@ -9,6 +9,10 @@
 
 ## [Unreleased]
 
+### Changed
+- 历史残留订正（零行为变更）：①dotfiles 模板头对齐渲染拷贝模型（[ADR-0015](docs/adr/0015-copy-render-not-symlink.md)）——starship 模板原仍写「符号链接到位 / 新开终端即生效」；bashrc 模板去除 uv 官方 `curl | sh` 安装器时代的 `~/.local/bin/env` source 行（v0.9.0 改钉子安装后新机不再生成，PATH 由模板自身保证）；存量机下次收敛重渲染这两个落点（落点未被手改时不产 `.bak`）。②`ldc` 帮助与 bootstrap 待办文案补齐 [ADR-0022](docs/adr/0022-oneshot-posture-manual-update-reconverge.md) 改口：`ldc sync` 不再称「日常同步」，git 身份待办不再提示「首次 commit」（对 clone 用户是空操作，且与 triage「勿 git add -A」口径相左）。③VSCode 设置/键位让位（[ADR-0023](docs/adr/0023-vscode-handoff-native-sync.md)）后的残留：移除 install-dotfiles / plan-machine 里指向已删功能的「VSCode 配置渲染」SKIP 行，写穿举例去掉 VSCode。④过时表述订正——README「无 systemd 的 WSL 建议 `LDC_SKIP_DOCKER=1`」（`docker_skipped()` 已自跳）、README 手抄钉值改指 `configs/*-version`、install-packages.sh 头注释仍列 wsl.conf（已归 WDC）、字体与桌面应用域门禁表述仍写「仅 gsettings 机器」、调研笔记补「参考资源非上游」措辞说明
+- VSCode 让位后的 SKIP 留痕行退役（[ADR-0023](docs/adr/0023-vscode-handoff-native-sync.md) 修订）：install-user-tools 的「VSCode 扩展」空阶段、plan-machine 与 verify-machine 各一行留痕一并移除——「登录 VSCode 开启同步」的提示已由 README 与升级指引承载，每次收敛 / 预演 / 断言仍打印指向不存在功能的 SKIP 行只剩噪声；validate 去掉针对已退役 vp 的路径防回潮守卫。同批文档卫生：ADR-0003 / 0006 / 0008 / 0011 补后继决策指针，两份 ADR-0021 加编号消歧说明，AGENTS.md 补齐 1.0.0 承诺面（一次性配置姿态、`ldc exit`、结构速览五个脚本、委托契约字面量），参考资源对账补检并记账（与基线一致，`ldc status` 的 30 天提醒清零）
+
 ### Fixed
 
 - validate.sh 执行位补回：e8fb90f（1.0.0 收节批）提交时丢 +x（100755→100644），CI fresh checkout 直接 Permission denied（exit 126）自该批起连红（磁盘副本亦无 +x，本地调用未走执行位故未察觉）

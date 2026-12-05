@@ -3,8 +3,8 @@
 # 必须可独立 sudo 运行：cd <repo> && sudo bash scripts/install-packages.sh
 # 可选包组（ADR-0010）：附加参数显式指名——sudo bash scripts/install-packages.sh media-doc
 #   （清单即菜单 configs/<名>.pkg；装没装由 dpkg 记账，不进 verify/root 完成度）
-# 工单12（承接 WDC 工单41 移交）：root 阶段另含机器形态三件——默认 shell=bash（chsh）、
-#   wsl.conf systemd（is_wsl 门控）、docker 组免 sudo（root_target_user 判定操作对象）
+# 工单12（承接 WDC 工单41 移交）：root 阶段另含机器形态两件——默认 shell=bash（chsh）、
+#   docker 组免 sudo（root_target_user 判定操作对象）；wsl.conf 整文件归 WDC（ADR-0021）
 # 幂等：已装全部跳过；逐包失败不中断，结尾汇总非零退。容器 root 直跑同样成立（CI 冒烟路径）
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

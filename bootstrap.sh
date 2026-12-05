@@ -147,7 +147,7 @@ main() {
         echo '── 待办手工步骤 ──'
         [ -n "$handoff" ] && printf '  · root 阶段：%s [LDC_TODO=root-handoff]\n' "$handoff"
         [ "$desktop_pending" -eq 1 ] && echo '  · 桌面域：登录 GNOME 桌面会话后重跑 bash bootstrap.sh（应用 gsettings） [LDC_TODO=desktop]'
-        git_identity_ok || echo '  · git 身份：编辑 ~/.gitidentity 填本机 name/email，然后 git add -A && git commit -m "Initial LDC scaffold" [LDC_TODO=git-identity]'
+        git_identity_ok || echo '  · git 身份：编辑 ~/.gitidentity 填本机 name/email（填后 git 才能提交） [LDC_TODO=git-identity]'
         return 2
     fi
     # 收敛账本（ADR-0021）：全量成功尾部记账（置于判定行之前——bootstrap OK 保持日志最后一条

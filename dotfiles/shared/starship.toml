@@ -1,5 +1,5 @@
 # starship 提示符 — Linux 侧（与 WDC 侧同款，原样移植）
-# 修改后新开终端即生效；文件由 bootstrap 符号链接到位
+# 本文件是模板：bootstrap 渲染拷贝到 ~/.config/starship.toml（ADR-0015）——改样式改这里，ldc sync 后生效
 # 设计取向：两行式——信息行 + 输入行，只保留高频有用的段
 
 add_newline = false

@@ -2,7 +2,7 @@
 # install-user-tools.sh — user 阶段工具（全部用户级、免 sudo）：
 #   vp 退役迁移（一次性豁免，ADR-0016）/ uv / mise（钉 configs/*-version，管 Node 等语言）
 #   / starship / lazygit（钉 configs/lazygit-version）
-#   / JetBrainsMono NF 字体（钉 configs/nerd-fonts-version；仅 gsettings 机器装）
+#   / JetBrainsMono NF 字体（钉 configs/nerd-fonts-version；仅桌面栈机器装，ADR-0008）
 # 四件 tar.gz 钉子安装共用 common.sh 的 pinned_tarball_install（下载→sha256→解压→install
 # 同构面的单一来源；各工具资产命名例外注释保留在调用点）
 # nvm 共存政策（ADR-0003）：不卸 nvm、不碰其块——它是机器自留地；本机 node 归属以 .bashrc.local 后加载胜出
@@ -33,7 +33,6 @@ if [ -n "${uv_asset:-}" ]; then
         "uv-${uv_asset}/uvx:$HOME/.local/bin/uvx" \
         || fail=$((fail + 1))
 fi
-[ -f "$HOME/.local/bin/env" ] && . "$HOME/.local/bin/env"
 
 phase 'user 工具 · vp 退役迁移（ADR-0016 一次性豁免）'
 # 「只装不删」红线的显式例外：vp→mise 属迁移冲突——vp env on 的 shims 不撤会与 mise PATH 打架，
@@ -164,11 +163,6 @@ else
         step 'fc-cache' INFO 'fc-cache 暂不可用（root 阶段后补）——字体已就位，任一会话 fc-cache -f 即生效'
     fi
 fi
-
-phase 'user 工具 · VSCode 扩展'
-# 全让位原生设置同步（ADR-0023，镜像 WDC v1-program 工单03 主人定夺 2026-11-21）：扩展/设置/键位
-# 属账号态（跟人走），归 VSCode 自己的同步机制——清单与安装动作退役；code 本体随 desktop-apps.pkg 照装
-step 'VSCode 扩展' SKIP '让位原生设置同步（ADR-0023）——登录 VSCode 后自动恢复'
 
 phase 'user 工具 · 机器事实文件 env.sh（ADR-0015）'
 # bashrc 模板只 source 这一个文件：fzf 键位示例路径在安装期探测落盘——mise/uv 布局固定，

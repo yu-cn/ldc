@@ -14,7 +14,7 @@ fetch → `pull --ff-only` → 全量 bootstrap → verify。sudo 需密码的�
 
 | 变化 | 对存量机的效果 |
 |---|---|
-| VSCode 扩展全让位原生设置同步（[ADR-0023](adr/0023-vscode-handoff-native-sync.md)） | 扩展清单与安装动作退役为 SKIP；已装扩展**原样保留**，转为账号同步自管 |
+| VSCode 扩展全让位原生设置同步（[ADR-0023](adr/0023-vscode-handoff-native-sync.md)） | 扩展清单与安装动作已退役（收敛流程不再有扩展安装阶段）；已装扩展**原样保留**，转为账号同步自管 |
 | 定位叙事（[ADR-0022](adr/0022-oneshot-posture-manual-update-reconverge.md)） | 零行为变更——`ldc sync` 改口「手动更新/回归入口」，漂移合法不纠察 |
 | 新增 `ldc exit`（[ADR-0024](adr/0024-ldc-exit.md)） | 完整退出面就绪（声明面全退、数据面不动、默认预演） |
 

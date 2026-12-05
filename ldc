@@ -5,9 +5,9 @@
 #   ldc | ldc status    只读快照（秒级）：与 origin/main 差距 / dotfiles 落点漂移 / 身份状态
 #                         / root 阶段完成度 / 最近 bootstrap 判定行；--json 单行机器可读出口
 #   ldc plan            干跑预演（只读零变更）：重跑收敛会做什么——sudo/重跑前先看一眼
-#   ldc sync [--full]   日常同步：fetch → 落后则 pull（--ff-only）→ bootstrap → verify 全量；
-#                         已收敛且声明未变（收敛账本，ADR-0021）跳过 bootstrap 仅 quick 断言
-#                         秒级复核；--full 强制全量
+#   ldc sync [--full]   手动更新/回归：fetch → 落后则 pull（--ff-only）→ bootstrap → verify 全量；
+#                              已收敛且声明未变（收敛账本，ADR-0021）跳过 bootstrap 仅 quick 断言
+#                              秒级复核；--full 强制全量
 #   ldc verify [--full] 机器断言；默认 --quick 秒级，--full 含桌面域 gsettings 读值比对
 #   ldc audit           清单准入对账（只读）：自装未声明 / 已声明未装
 #   ldc triage          dotfiles 落点漂移分流（交互式：逐文件 吸收/重渲染/跳过）
@@ -43,7 +43,7 @@ print_topic_help() {
   按 bootstrap 的安装面与声明逐项比对，投影重跑收敛会做什么：
   [OK] 已就位 / [PLAN] 将变更 / [SKIP] 不适用 / [INFO] 需机主手工。
   与 verify 互补——verify 断言现状对不对，plan 投影跑一遍会发生什么；sudo/重跑前先看一眼。' ;;
-            sync) echo 'ldc sync [--full] — 日常一键收敛
+            sync) echo 'ldc sync [--full] — 手动更新/回归入口（ADR-0022）
   顺序：fetch（失败即中止，不做盲同步）→ 落后则 pull --ff-only（本地领先/分叉一律中止交人工；
   钉版形态 detached HEAD 跳过仓库同步、仅收敛机器）→
   bootstrap 全阶段（sudo 需密码时末尾出交接命令）→ verify 全量。
@@ -55,7 +55,7 @@ print_topic_help() {
   五组断言：dotfiles 落点与模板一致（ADR-0015 内容断言）/ 身份 / 包清单核销（root 阶段完成度）
   / 语言栈 / 桌面域。默认 --quick（秒级）；--full 加桌面域 gsettings 读值比对。任一 FAIL 退出码 1。' ;;
             triage) echo 'ldc triage — dotfiles 落点漂移分流（交互式）
-  机器侧工具会直改落点渲染物（VSCode / gh auth setup-git 等，ADR-0015）；本命令逐文件给出
+  机器侧工具会直改落点渲染物（gh auth setup-git 等，ADR-0015）；本命令逐文件给出
   「吸收进模板（显式暂存）/ 还原为模板重渲染」的处置入口（ADR-0003 判据）。
   verify 的「落点与模板一致」断言 FAIL 时也会指向这里。' ;;
             audit) echo 'ldc audit — 清单准入对账（只读，exit 恒 0）
@@ -73,8 +73,8 @@ ldc — LDC 开发环境一键工具（裸命令只读快照；仓库在 ~/.ldc 
 
   ldc | ldc status     只读快照（秒级）：远端差距 / dotfiles 漂移 / 身份 / root 阶段 / 最近 bootstrap
   ldc plan             干跑预演（只读零变更）：重跑收敛会做什么——sudo/重跑前先看一眼
-  ldc sync [--full]   日常同步：fetch → pull → bootstrap → verify 全量；已收敛且声明未变
-                        走快速路径仅 quick 断言（收敛账本，ADR-0021）；--full 强制全量
+  ldc sync [--full]   手动更新/回归：fetch → pull → bootstrap → verify 全量；已收敛且声明未变
+                             走快速路径仅 quick 断言（收敛账本，ADR-0021）；--full 强制全量
   ldc verify [--full]  机器断言（默认 --quick；--full 含桌面域读值比对）
   ldc audit            清单准入对账（只读）：自装未声明 / 已声明未装
   ldc triage           dotfiles 落点漂移分流（逐文件 吸收/重渲染，交互式）
