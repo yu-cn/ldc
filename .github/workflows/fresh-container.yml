@@ -99,6 +99,11 @@ jobs:
           [ ! -e "$HOME/.local/state/ldc" ] || { echo "::error::状态目录未清"; exit 1; }
           [ ! -e "$HOME/.ldc" ] || { echo "::error::指针未清"; exit 1; }
           [ ! -e "$HOME/.local/bin/ldc" ] || { echo "::error::ldc 链接未清"; exit 1; }
+          # 声明面镜像断言（ADR-0024 修订）：钉子二进制全卸、gh 包与官方源行同退、env.sh 事实文件清
+          [ ! -e "$HOME/.local/bin/lazygit" ] || { echo "::error::lazygit 未卸"; exit 1; }
+          [ ! -e "$HOME/.config/ldc/env.sh" ] || { echo "::error::env.sh 事实文件未清"; exit 1; }
+          if command -v gh >/dev/null 2>&1; then echo "::error::gh 包未卸"; exit 1; fi
+          [ ! -e /etc/apt/sources.list.d/github-cli.list ] || { echo "::error::gh 源行未清"; exit 1; }
       - name: 退了→装（exit 后重新 bootstrap）
         run: |
           # rc=0 全就绪；rc=2=有待办手工步骤（身份占位待填——LDC 退出码语义，exit 后重装属预期）

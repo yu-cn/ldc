@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # exit-ldc.sh — LDC 退出执行体（ADR-0024；ldc exit 的执行体——对齐 WDC ADR-0010 同构语义）
 # 两档：T2 完整退出（默认）= 声明面全退、数据面不动；T1（--keep-tools）= 只删 LDC 机器状态。
+# 声明面与安装面镜像（ADR-0024 修订 2026-12-05）：apt 核心域（base-linux + cli-tools + gh 与官方源）/
+#   钉子二进制（uv/uvx/mise/starship/lazygit）/ dotfiles 落点 / 机器状态（账本、指针、ldc 链接、env.sh）。
 # 安全：默认打印全计划；非交互（非 tty）且无 --yes 自动降级为预演零变更——执行加 --yes。
 # 红线（对齐 WDC）：共享资源不卸（libatomic1/fontconfig/curl/wget 等公共库与工具、NF 字体——
 #   卸之伤及无关软件）；语言数据面不动（mise/uv 的 runtime/venv/cache、Docker 卷与镜像）；
@@ -30,21 +32,25 @@ elif [ -t 0 ]; then
 fi
 
 # --- 计划与公共数据 ------------------------------------------------------------
-CORE_PKGS=$(grep -h -v '^\s*#' "$SELF/../configs/base-linux.pkg" "$SELF/../configs/cli-tools.pkg" | grep . || true)
+# apt 核心域 = base-linux + cli-tools 清单（经 common.sh pkg_list，与安装面同一读取口径）+ gh
+# （install-packages 专项段经官方源装的包，verify 同列 root 阶段完成度）
+CORE_PKGS=$(pkg_list base-linux.pkg && pkg_list cli-tools.pkg) \
+    || { step 'apt 核心域' FAIL '清单不可读——退出中止（宁可不动也不半退）'; exit 1; }
 # 共享资源豁免（对齐 WDC VCRedist/字体原则：公共库与通用工具卸之伤及无关软件）
 EXEMPT='libatomic1 fontconfig curl wget'
 UNINST=""
-for p in $CORE_PKGS; do
+for p in $CORE_PKGS gh; do
     case " $EXEMPT " in *" $p "*) continue ;; esac
     dpkg -s "$p" >/dev/null 2>&1 && UNINST="$UNINST $p"
 done
-BINARIES="$HOME/.local/bin/uv $HOME/.local/bin/uvx $HOME/.local/bin/mise $HOME/.local/bin/starship"
+BINARIES="$HOME/.local/bin/uv $HOME/.local/bin/uvx $HOME/.local/bin/mise $HOME/.local/bin/starship $HOME/.local/bin/lazygit"
 
 phase "ldc exit · $([ "$KEEP_TOOLS" -eq 1 ] && echo 'T1 状态退出（--keep-tools）' || echo 'T2 完整退出（默认）')$([ "$DRY" -eq 1 ] && echo ' · 预演（--yes 执行）')"
 if [ "$KEEP_TOOLS" -eq 0 ]; then
     step 'apt 核心域卸载' INFO "${UNINST:-无在装}；豁免：$EXEMPT（共享资源）——需 root（免密 sudo 直跑，否则打印交接命令）"
-    step 'gh apt 源文件' INFO '/etc/apt/sources.list.d/github-cli.list（root）'
-    step '二进制卸载' INFO "uv/uvx/mise/starship（$HOME/.local/bin；mise 数据 $HOME/.local/share/mise 不动——数据面）"
+    step 'gh 官方源' INFO '源行 /etc/apt/sources.list.d/github-cli.list + keyring（root；gh 包随 apt 核心域卸载）'
+    step '二进制卸载' INFO "uv/uvx/mise/starship/lazygit（$HOME/.local/bin；mise 数据 $HOME/.local/share/mise 不动——数据面）"
+    step 'env.sh 事实文件' INFO "$HOME/.config/ldc/env.sh（dotfiles 落点处置后无人再读——随删）"
     step 'dotfiles 落点处置' INFO '有 .bak 还原原文件（ADR-0015 同款）、无则删；ldc 链接删除（放最后——本命令正用它）'
     step '不碰' INFO '可选包组（desktop-apps/media-doc 自管）· Docker 引擎与卷/镜像（指引不代跑）· mise/uv 数据面 · NF 字体（共享）'
 fi
@@ -63,15 +69,17 @@ if [ "$KEEP_TOOLS" -eq 0 ]; then
         else
             step 'apt remove' INFO "sudo 需密码——交接命令（root 跑完重跑本命令收尾）：sudo apt-get remove -y --purge$UNINST"
         fi
-        GH_SRC=/etc/apt/sources.list.d/github-cli.list
-        if [ -f "$GH_SRC" ]; then
-            if [ "$(id -u)" -eq 0 ]; then rm -f "$GH_SRC"; step 'gh apt 源' OK '已删'
-            elif sudo -n true >/dev/null 2>&1; then sudo -n rm -f "$GH_SRC"; step 'gh apt 源' OK '已删'
-            else step 'gh apt 源' INFO "交接：sudo rm -f $GH_SRC"; fi
-        fi
     else
         step 'apt 核心域' OK '无在装声明包'
     fi
+    # gh 官方源两件（源行 + keyring——安装面 add_vendor_repo 写入面的镜像）；清理不依赖核心包是否在装
+    for f in /etc/apt/sources.list.d/github-cli.list /etc/apt/keyrings/githubcli-archive-keyring.gpg; do
+        [ -f "$f" ] || continue
+        if [ "$(id -u)" -eq 0 ]; then rm -f "$f"
+        elif sudo -n true >/dev/null 2>&1; then sudo -n rm -f "$f"
+        else step 'gh 官方源' INFO "交接：sudo rm -f $f"; continue; fi
+        step 'gh 官方源' OK "已删 $f"
+    done
 
     phase '退出 2/4 · 二进制卸载（user 级）'
     for b in $BINARIES; do
@@ -100,6 +108,12 @@ phase '退出 4/4 · 状态删除'
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ldc"
 [ -d "$STATE_DIR" ] && { rm -rf "$STATE_DIR"; step '状态目录' OK "已删 $STATE_DIR（渲染账本+收敛账本）"; } || step '状态目录' OK '本就不在'
 [ -f "$HOME/.ldc" ] && { rm -f "$HOME/.ldc"; step "$HOME/.ldc 指针" OK '已删'; } || step "$HOME/.ldc 指针" OK '本就不在'
+# env.sh 事实文件（ADR-0015）：仅 T2 清——dotfiles 落点已处置、无人再读；T1 的 bashrc 仍在位、仍 source 它。
+# 只删本件并尝试收走空目录：目录内若有机主自放文件则原样保留
+if [ "$KEEP_TOOLS" -eq 0 ] && [ -f "$HOME/.config/ldc/env.sh" ]; then
+    rm -f "$HOME/.config/ldc/env.sh" && rmdir "$HOME/.config/ldc" 2>/dev/null
+    step 'env.sh 事实文件' OK '已删'
+fi
 # ldc 自身符号链接最后删（本命令正经它调用）
 [ -L "$HOME/.local/bin/ldc" ] && rm -f "$HOME/.local/bin/ldc"
 step 'ldc 链接' OK '已删（仓库目录自行处置）'
