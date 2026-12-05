@@ -15,6 +15,7 @@
 - 收尾订正（不扩退出面）：`ldc exit` 把 desktop-apps 写成「可选包组（自管）」系归类有误——它是 ADR-0008 的桌面应用域（桌面栈机器 bootstrap 自动装、verify 断言），[ADR-0024](docs/adr/0024-ldc-exit.md) 修订二裁定**维持不代卸**，理由改述为与 Docker 引擎同类的「用户直接在用，指路不代跑」：`exit` 落点处置段补一行指引（仅桌面栈机器打印），undo 表补「桌面应用域」手工撤销一节（含两家厂商源两件）、Docker 条目补全为安装面同列五件 + 官方源两件；`ldc help exit`、GLOSSARY 同步改口。[ADR-0016](docs/adr/0016-vp-retire-mise-takeover.md) 补 vp 迁移豁免的保留条件（机主确认无 v0.8.0 及更早的存量机后同批删除）；dev-standard §2 跨仓引用示例的旧哈希更正（438f77c→368f74d，迁移后等价提交；WDC 拷贝已同步，wdc 331a502）
 - README 首屏演示重录：三段（`ldc` / `ldc plan` / `ldc exit` 预演）对齐本轮清理后的真实输出——plan 阶段 4 标题去掉已退役的「/ 扩展」、两行 VSCode SKIP 留痕消失（跳过 9→7），exit 预演含 gh 官方源 / lazygit / env.sh 与订正后的「不碰」行。配方不变（真实命令输出脱敏生成，agg v1.9.0 默认参数；1079×784 / 97 帧 / 7.2 秒 / 1.4MB）
 - 双仓同源文档对齐 wdc legacy-debt 批（主作者位在本仓，先改此处、wdc 拷贝同批同步；裁定与证据见 wdc 工单08 / 工单10）：dev-standard §1 的 WDC scope 词表对齐实际用法——已退役的 `upstream` / `fonts` 除名，补登记实际在用的 `get` / `verify` / `exit` / `clean-legacy` / `changelog` / `scratch`（`scratch` 是 wdc 第二常用的 scope，36 次；此前 327 条提交里 22 个用过的 scope 未登记），括注补「退役组件同批除名」；本仓词表未动。cli-parity `exit` 行 wdc 侧描述跟上实现：`-WithWsl` 对 wsl.conf 两声明键自 wdc 373cc37 起保护摘除，不再「只指路」，「平台层半档」改「平台层还原」。零行为变更
+- dev-standard §1 的 LDC scope 词表对齐实际用法（wdc 工单11 实录注明「LDC 自己的词表是否同有漂移未核」，本条补核；判据同 WDC 侧——实际在用且落点组件在位才登记）：133 条提交里 5 个在用的 scope 未登记，补登记 `scratch`（9 次）、`changelog`（9 次）、`cli-parity`（4 次）、`exit`（2 次，`scripts/exit-ldc.sh` 在位）、`demo`（2 次，`docs/demo.*`）；一次性与特定批次的 9 个（`1.0.0` / `upstream` / `scripts` / `release` / `posture` / `governance` / `docs` / `dev-standard` / `bashrc`）不追认，历史不回改；已登记的 17 个均在用、无退役残留。零行为变更；wdc 拷贝同批同步
 
 ### Fixed
 
