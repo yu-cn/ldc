@@ -24,8 +24,15 @@ jobs:
     steps:
       - name: 前置 + fresh clone（非 root 用户）
         run: |
-          apt-get update -qq
-          apt-get install -y -qq git curl ca-certificates sudo >/dev/null
+          # apt 前置带退避重试：archive.ubuntu.com 偶发不可达（2026-11-30 定时冒烟实录——两腿同时
+          # 「Unable to locate package git」，runner 侧瞬时网络，非代码问题）；持续不通仍按原样失败。
+          # 下方 smoke 矩阵的前置步骤同款
+          for i in 1 2 3; do
+              apt-get update -qq && apt-get install -y -qq git curl ca-certificates sudo >/dev/null && break
+              [ "$i" -lt 3 ] || { echo "::error::apt 前置三次均失败"; exit 1; }
+              echo "apt 前置第 $i 次失败，$((i * 20)) 秒后重试"
+              sleep $((i * 20))
+          done
           useradd -m -s /bin/bash dev
           git clone "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" /home/dev/ldc
           chown -R dev:dev /home/dev/ldc
@@ -77,8 +84,12 @@ jobs:
       # 容器无 git/curl：先装前置（等价 README 的「前置：装好 git 与 curl」），再 fresh clone
       - name: 前置 + fresh clone
         run: |
-          apt-get update -qq
-          apt-get install -y -qq git curl ca-certificates >/dev/null
+          for i in 1 2 3; do
+              apt-get update -qq && apt-get install -y -qq git curl ca-certificates >/dev/null && break
+              [ "$i" -lt 3 ] || { echo "::error::apt 前置三次均失败"; exit 1; }
+              echo "apt 前置第 $i 次失败，$((i * 20)) 秒后重试"
+              sleep $((i * 20))
+          done
           git clone "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" /tmp/ldc
       - name: bootstrap（root 全量）
         env:
