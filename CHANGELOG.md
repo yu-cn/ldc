@@ -12,6 +12,7 @@
 ### Fixed
 
 - validate.sh 执行位补回：e8fb90f（1.0.0 收节批）提交时丢 +x（100755→100644），CI fresh checkout 直接 Permission denied（exit 126）自该批起连红（磁盘副本亦无 +x，本地调用未走执行位故未察觉）
+- `ldc plan` 的 docker 投影与安装面同口径：跳过判定接入 `docker_skipped()`（单一来源；原只看 `LDC_SKIP_DOCKER=1` 与 `have docker`）——无 systemd 的机器（如未启用 systemd 的 WSL）上原报「将配置官方 apt 源并安装」，bootstrap 实际跳过；`ldc plan` 已是回归前推荐步骤（ADR-0022），该偏差会误导回归前的判读
 
 ## [1.0.0] - 2026-11-22
 

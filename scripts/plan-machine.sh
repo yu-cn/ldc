@@ -104,8 +104,9 @@ else
         fi
     done < <(pkg_list desktop-apps.pkg)
 fi
-if [ "${LDC_SKIP_DOCKER:-0}" = "1" ]; then
-    pstep docker SKIP 'LDC_SKIP_DOCKER=1'
+# 跳过判定与安装面/断言面同读 docker_skipped（单一来源）：无 systemd 中间态 bootstrap 会跳过 docker 域
+if docker_skipped; then
+    pstep docker SKIP '外部 LDC_SKIP_DOCKER 或 systemd 未生效中间态——生效后重跑补装'
 elif have docker; then
     pstep docker OK '已就位'
     target_user=${SUDO_USER:-$(id -un)}
