@@ -1,8 +1,15 @@
 # shellcheck shell=bash
 # common.sh — bootstrap 各阶段共用的报告与工具函数（被 source，不直接执行）
 # 输出口径与 WDC lib/common.ps1 对齐：phase 分阶段标题、step 逐项 [状态] 标签 - 详情
+# 分节（按文件内顺序）：输出口径 · 机器形态 · 仓库定位 · 版本钉子 · 包清单与 apt · sudo 形态探测 ·
+#   版本比较与首次接管迁移 · dotfiles 渲染模型 · 身份与运行时 · root 阶段完成度 · 架构 · 阶段运行与日志
+# 「声明表」约定：安装面 / 断言面 / 预演面 / 退出面共读的事实只在本文件出现一次——
+#   dotfiles_map（模板→落点）、user_tools（用户级钉子工具）、core_pkgs / DOCKER_PKGS / compat_links（root 阶段安装面）
 
-# 颜色：输出到终端时着色；重定向/tee 时自动素净（日志文件干净）
+# ===== 输出口径 =====
+# 颜色：输出到终端时着色；重定向/tee 时自动素净（日志文件干净）。
+# 注意：判定在 source 时刻做——输出恒经管道的入口（bootstrap.sh）须在 source 时重定向 stdout，
+# 否则管道内的 step 行仍带色码（见 bootstrap.sh 的 source 行注释）
 if [ -t 1 ]; then
     C_OK=$'\e[32m'; C_SKIP=$'\e[90m'; C_FAIL=$'\e[31m'
     C_CHANGED=$'\e[33m'; C_PHASE=$'\e[1;36m'; C_PLAN=$'\e[35m'; C_OFF=$'\e[0m'
@@ -33,6 +40,11 @@ step() {
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# ===== 机器形态 =====
+# 四个判定各管一件事：is_wsl（内核）· desktop_stack_present（桌面栈）· desktop_session_reachable（图形会话）
+# · docker_skipped（docker 域是否适用）。「桌面域」= GNOME gsettings（configs/desktop.gsettings）；
+# 「桌面应用域」= code/Chrome/ibus-rime（configs/desktop-apps.pkg）——两者都以桌面栈在位为门
+
 is_wsl() {
     # WSL 形态判定（内核版本串含 microsoft——微软官方标记；/proc 只读文件，不依赖环境变量）。
     # WSLg 会话让 gsettings 可达（ADR-0008 补记），「有 gsettings」从此不等价「桌面机器」——
@@ -46,11 +58,22 @@ desktop_stack_present() {
     have gsettings && ! is_wsl
 }
 
+desktop_session_reachable() {
+    # 图形会话探测（效果级证据，ADR-0005）：清单首条 key 读得到 = 有图形会话；否则 SSH/无桌面。
+    # 只对桌面栈机器有意义（非桌面机器整域不适用，先过 desktop_stack_present）
+    local first schema key
+    first=$(grep -vE '^[[:space:]]*(#|$)' "$(ldc_repo)/configs/desktop.gsettings" 2>/dev/null | head -n1)
+    [ -n "$first" ] || return 1
+    read -r schema key _ <<<"$first"
+    gsettings get "$schema" "$key" >/dev/null 2>&1
+}
+
 docker_skipped() {
-    # docker 域跳过判定（单一来源，工单12）：LDC_SKIP_DOCKER=1 外部覆盖优先（CI 冒烟显式跳过）；
-    # 否则无 systemd 中间态自跳——wsl.conf 刚写入未重启时 systemctl 不可用，装了也起不来，
-    # 待重启后重跑补装（幂等）。安装面与 verify 面同读此判定；原 WDC 侧透传判定随工单41
-    # 三件移交改为本仓自判定，env 变量保留为外部覆盖语义
+    # docker 域跳过判定（单一来源，工单12）：LDC_SKIP_DOCKER=1 外部覆盖优先（不想要 docker 的机器的
+    # 逃生口）；否则无 systemd 即自跳——容器 / wsl.conf 刚写入未重启的中间态，装了也起不来，
+    # 待重启后重跑补装（幂等）。安装面、断言面、预演面、完成度同读此判定；容器冒烟无需设置环境变量
+    # （容器无 systemd 自跳，2026-12-19 起本仓 CI 不再注入）。原 WDC 侧透传判定随工单41 三件移交
+    # 改为本仓自判定，WDC 包装层亦不再注入
     [ "${LDC_SKIP_DOCKER:-0}" = "1" ] && return 0
     [ -d /run/systemd/system ] && return 1
     return 0
@@ -64,10 +87,14 @@ root_target_user() {
     printf '%s\n' "${SUDO_USER:-${LDC_USER:-}}"
 }
 
+# ===== 仓库定位 =====
+
 ldc_repo() {
     # 仓库根：common.sh 恒位于 <repo>/scripts/lib/ 下，从自身位置推导（不受调用方 cwd 影响）
     printf '%s\n' "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 }
+
+# ===== 版本钉子 =====
 
 pin_of() {
     # pin_of <configs 文件名> —— 版本钉子唯一来源（升级只改 configs/ 下这一个文件）
@@ -92,6 +119,25 @@ pin_sha256() {
         val=$(grep -E "^sha256 [0-9a-f]{64}$" "$f" | head -n1 | awk '{print $2}')
     fi
     [ -n "$val" ] && printf '%s\n' "$val"
+}
+
+user_tools() {
+    # 用户级钉子工具表：名|钉子文件|二进制（相对 $HOME）。断言面（verify）、预演面（plan）、
+    # 退出面（exit）循环读本表——新增一个钉子工具只改这里（安装面另有资产命名例外，在调用点）
+    cat <<'TOOLS'
+uv|uv-version|.local/bin/uv
+mise|mise-version|.local/bin/mise
+starship|starship-version|.local/bin/starship
+lazygit|lazygit-version|.local/bin/lazygit
+TOOLS
+}
+
+pin_satisfied() {
+    # pin_satisfied <钉子文件> <二进制> —— 二进制在位且自报版本与钉子一致
+    local pin
+    [ -x "$2" ] || return 1
+    pin=$(pin_of "$1") || return 1
+    version_matches "$("$2" --version 2>/dev/null || true)" "$pin"
 }
 
 # --- 钉子 tar.gz 安装与 tmp 登记（uv/mise/starship/lazygit 四段同构面收编的单一来源） ---
@@ -158,6 +204,8 @@ pinned_tarball_install() {
     return 0
 }
 
+# ===== 包清单与 apt =====
+
 pkg_list() {
     # pkg_list <清单名> —— 输出包名逐行（去注释与空行）
     local f
@@ -165,6 +213,16 @@ pkg_list() {
     if [ ! -f "$f" ]; then log "ERROR: 缺失 $f"; return 1; fi
     grep -vE '^[[:space:]]*(#|$)' "$f"
 }
+
+core_pkgs() {
+    # 通用核心清单（base-linux + cli-tools，ADR-0003）——安装面 / 断言面 / 预演面 / 退出面 /
+    # 完成度共读的单一来源：install-packages.sh 装它、verify 断言它、plan 投影它、exit 卸它
+    pkg_list base-linux.pkg && pkg_list cli-tools.pkg
+}
+
+# Docker 官方 apt 源的安装面（ADR-0019）：audit 的「特殊安装面」与 exit 的手工撤销指引同列
+# shellcheck disable=SC2034  # 变量由 source 本文件的 install-packages / audit-machine / exit-ldc 读取（跨文件）
+DOCKER_PKGS='docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin'
 
 pkg_install() {
     # pkg_install <包名>… —— 包安装薄抽象（决策表：apt 先行，多发行版日后增量加）
@@ -221,16 +279,26 @@ compat_link() {
     return 0
 }
 
+compat_links() {
+    # Debian 命名兼容链接表：源命令|链接名|提供源命令的 apt 包。安装面（install-packages）、断言面
+    # （root_stage_report）、预演面（plan）共读——新增一对只改这里
+    cat <<'LINKS'
+fdfind|fd|fd-find
+batcat|bat|bat
+LINKS
+}
+
+# --- 机器形态（续）：sudo 形态探测 ---
 sudo_probe() {
-    # sudo 形态探测：root（已提权/容器）/ nopasswd（免密可自动）/ interactive（需密码须交接）/ none
+    # sudo 形态探测（root 阶段的三路分发依据）：root（已提权/容器）/ nopasswd（免密可自动）/
+    # interactive（需密码须交接）/ none
     if [ "$(id -u)" -eq 0 ]; then printf 'root\n'
     elif ! have sudo; then printf 'none\n'
     elif sudo -n true 2>/dev/null; then printf 'nopasswd\n'
     else printf 'interactive\n'; fi
 }
 
-
-
+# ===== 版本比较与首次接管迁移 =====
 
 version_matches() {
     # version_matches <命令输出> <期望版本> —— 语义化包含匹配，且避免 1.3.0 误配 11.3.0
@@ -252,32 +320,21 @@ bashrc_local_extract() {
     ' "$1"
 }
 
-# --- dotfiles 渲染模型（ADR-0015）：落点映射与状态判定（安装/断言/预演/分流/快照五方共读） ---
+# ===== dotfiles 渲染模型（ADR-0015）：落点映射与状态判定（安装/断言/预演/分流/快照/退出共读） =====
 
 dotfiles_map() {
-    # 落点映射单一来源：显示名|仓库模板相对路径|机器落点（$HOME 起）|生效门|模式
-    # 门=always 恒适用 / desktop 仅桌面栈机器（ADR-0008）；模式=render 渲染拷贝 / link 符号链接（仅 CLI 入口）
-    # VSCode settings/keybindings 不在此列（ADR-0023 修订 2026-11-22：全让位原生设置同步——
-    # 扩展先行、设置/键位补齐，账号态归账号；对齐 WDC 同日判例）
-    # 新增 dotfile 只改这里，安装面与断言面自动同步（对齐 WDC dotfiles-map.ps1）
+    # 落点映射单一来源：显示名|仓库模板相对路径|机器落点（$HOME 起）|模式
+    # 模式=render 渲染拷贝 / link 符号链接（仅 CLI 入口）。VSCode settings/keybindings 不在此列
+    # （ADR-0023：全让位原生设置同步）。新增 dotfile 只改这里，各面自动同步（对齐 WDC dotfiles-map.ps1）
     cat <<'MAP'
-~/.bashrc|dotfiles/linux/bashrc|.bashrc|always|render
-~/.gitconfig|dotfiles/linux/gitconfig|.gitconfig|always|render
-~/.config/starship.toml|dotfiles/shared/starship.toml|.config/starship.toml|always|render
-~/.local/bin/ldc|ldc|.local/bin/ldc|always|link
+~/.bashrc|dotfiles/linux/bashrc|.bashrc|render
+~/.gitconfig|dotfiles/linux/gitconfig|.gitconfig|render
+~/.config/starship.toml|dotfiles/shared/starship.toml|.config/starship.toml|render
+~/.local/bin/ldc|ldc|.local/bin/ldc|link
 MAP
 }
 
-dotfiles_map_entries() {
-    # 按机器形态过滤后的落点映射（调用方逐行 IFS='|' read -r 名 模板 落点 门 模式）
-    local name tmpl target gate mode
-    while IFS='|' read -r name tmpl target gate mode; do
-        case $gate in
-            always) printf '%s|%s|%s|%s|%s\n' "$name" "$tmpl" "$target" "$gate" "$mode" ;;
-            desktop) desktop_stack_present && printf '%s|%s|%s|%s|%s\n' "$name" "$tmpl" "$target" "$gate" "$mode" ;;
-        esac
-    done < <(dotfiles_map)
-}
+# 各面读取约定：while IFS='|' read -r name tmpl target mode; do … done < <(dotfiles_map)
 
 dotfiles_entry_state() {
     # dotfiles_entry_state <模板绝对路径> <落点绝对路径> <mode> —— 落点状态：ok|absent|drift
@@ -343,48 +400,7 @@ drift_direction() {
     return 0
 }
 
-converged_ledger_file() {
-    # 收敛账本（ADR-0021）：记「bootstrap 上次达终态时的 HEAD」——ldc sync 快速路径判定依据。
-    # 两行纯文本：行1 = 40 位 commit sha、行2 = ISO8601 时刻（时刻仅供人读，判定只读行1）。
-    # 与渲染账本（rendered.sha256 管「落点↔模板」指纹）同目录同模式各管各的：本账本管机器
-    # 整体收敛事实。机器本地状态不入仓库（ADR-0004 模式）；可丢——缺失即快速路径失效回退全量
-    printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/ldc/converged"
-}
-
-converged_ledger_set() {
-    # converged_ledger_set <40位sha> —— 记账（tmp+mv 原子落盘，对齐 render_state_set）；失败非零
-    local f tmp
-    f=$(converged_ledger_file)
-    mkdir -p "$(dirname "$f")"
-    tmp=$(mktemp "$(dirname "$f")/.converged.XXXXXX") || return 1
-    printf '%s\n%s\n' "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$tmp" && mv "$tmp" "$f"
-}
-
-converged_ledger_get() {
-    # converged_ledger_get —— 上次终态收敛的 commit（行1 经 40 位 hex 严格校验；缺失/损坏返回 1）
-    local f
-    f=$(converged_ledger_file)
-    [ -f "$f" ] || return 1
-    head -n1 "$f" | grep -Eq '^[0-9a-f]{40}$' || return 1
-    head -n1 "$f"
-}
-
-converged_ledger_record() {
-    # converged_ledger_record [详情] —— bootstrap 终态尾部记账 = 当前 HEAD（ADR-0021；终态口径
-    # exit 0 / 形态级终态由调用方保证）。HEAD 不可得（未 git init）或落盘失败不记——下次
-    # ldc sync 回退全量，安全侧
-    local head
-    head=$(git -C "$(ldc_repo)" rev-parse HEAD 2>/dev/null || true)
-    if [ -z "$head" ]; then
-        step '收敛账本' INFO '尚无 git HEAD（未 init？）——不记账，下次 ldc sync 全量（安全侧）'
-        return 0
-    fi
-    if converged_ledger_set "$head"; then
-        step '收敛账本' OK "已记账 commit ${head:0:7}${1:+ —— $1}"
-    else
-        step '收敛账本' INFO '记账未成——下次 ldc sync 回退全量（安全侧）'
-    fi
-}
+# ===== 身份与运行时 =====
 
 git_identity_ok() {
     # 身份经 include 链生效（效果级，与 verify 断言同口径）；只判非空不取值——身份内容不进日志
@@ -392,29 +408,18 @@ git_identity_ok() {
     [ -n "$(git config --global --includes --get user.email 2>/dev/null)" ]
 }
 
-root_stage_complete() {
-    # root 阶段完成度（只读，供 ldc status / 汇总）：两清单全装 + gh 在位 + docker 在位
-    # + 桌面应用清单（仅桌面栈机器 desktop_stack_present——安装面与断言面同口径，ADR-0008/0009）
-    local pkg missing=0
-    while read -r pkg; do
-        dpkg -s "$pkg" >/dev/null 2>&1 || missing=$((missing + 1))
-    done < <(pkg_list base-linux.pkg; pkg_list cli-tools.pkg)
-    have gh || missing=$((missing + 1))
-    if ! docker_skipped; then
-        have docker || missing=$((missing + 1))
-        # daemon 声明键同属 root 阶段安装面（ADR-0009；docker 在位才要求）
-        if have docker && ! docker_daemon_declared_ok; then
-            missing=$((missing + 1))
-        fi
-    fi
-    if desktop_stack_present; then
-        while read -r pkg; do
-            dpkg -s "$pkg" >/dev/null 2>&1 || missing=$((missing + 1))
-        done < <(pkg_list desktop-apps.pkg)
-    fi
-    [ "$missing" -eq 0 ]
+node_available() {
+    # node 可用性（效果级，ADR-0003 nvm/mise 共存）：PATH 直见，或 mise shims 在位，或 nvm 目录在位
+    command -v node >/dev/null 2>&1 && return 0
+    [ -x "$HOME/.local/share/mise/shims/node" ] && return 0
+    ls "$HOME"/.nvm/versions/node/*/bin/node >/dev/null 2>&1
 }
 
+# ===== root 阶段完成度（只读；verify 断言面与 ldc status 快照同读——断言面即安装面，ADR-0004） =====
+
+# shellcheck disable=SC2120  # 可选参 ${1:-} 由 ldc status 传入仓路径（跨文件，shellcheck 看不见）；本文件内的
+# 无参调用走 ldc_repo 兜底——0.9.0（Ubuntu 24.04 apt 版）对带默认值的可选参仍报 SC2120、0.11 不报，
+# 定点 disable 收口版本分歧（同下方 ldc_arch 先例）
 root_handoff_cmd() {
     # root 阶段交接命令（ADR-0004）单一来源：bootstrap/verify/install-packages 报错口径一致
     local repo=${1:-}
@@ -422,15 +427,81 @@ root_handoff_cmd() {
     printf 'cd %s && sudo bash scripts/install-packages.sh' "$repo"
 }
 
-desktop_session_reachable() {
-    # D-Bus 会话探测（效果级证据，ADR-0005）：清单首条 key 读得到 = 有图形会话；否则 SSH/无桌面
-    local first schema key
-    first=$(grep -vE '^[[:space:]]*(#|$)' "$(ldc_repo)/configs/desktop.gsettings" 2>/dev/null | head -n1)
-    [ -n "$first" ] || return 1
-    read -r schema key _ <<<"$first"
-    gsettings get "$schema" "$key" >/dev/null 2>&1
+docker_daemon_declared_ok() {
+    # daemon.json 是否已含全部声明键（ADR-0009 受保护合并的断言口径）：
+    # target * declared == target ⟺ 声明的所有叶键在 target 中已同值（递归子集）
+    local declared f=/etc/docker/daemon.json
+    declared="$(ldc_repo)/configs/docker-daemon.json"
+    [ -f "$f" ] || return 1
+    jq -s -e '.[0] * .[1] == .[0]' "$f" "$declared" >/dev/null 2>&1
 }
 
+root_stage_report() {
+    # root 阶段完成度逐项报告：与 install-packages.sh 的写入面逐项镜像——
+    #   通用核心清单逐包 · gh · Docker 二进制与 daemon 声明键（docker_skipped 未跳过时）· docker 组
+    #   · 桌面应用清单（仅桌面栈机器）· fd/bat 兼容链接 · 默认 shell。
+    # 逐项印 step OK/SKIP/FAIL；返回缺失件数（0 = 完成）。
+    # 调用方：verify 第 3 组直接印；ldc status / bootstrap 交接核销经 root_stage_complete 只要结论
+    local pkg missing=0 handoff target cur_shell
+    handoff="root 阶段待交接：$(root_handoff_cmd)"
+    while read -r pkg; do
+        if dpkg -s "$pkg" >/dev/null 2>&1; then step "apt: $pkg" OK
+        else step "apt: $pkg" FAIL "$handoff"; missing=$((missing + 1)); fi
+    done < <(core_pkgs)
+    if have gh; then step 'gh 在位' OK
+    else step 'gh 在位' FAIL "$handoff"; missing=$((missing + 1)); fi
+    if docker_skipped; then
+        step 'docker 在位' SKIP '外部 LDC_SKIP_DOCKER 或 systemd 未生效中间态'
+    else
+        if have docker; then step 'docker 在位' OK
+        else step 'docker 在位' FAIL 'root 阶段安装（download.docker.com 官方 apt 源，ADR-0019）'; missing=$((missing + 1)); fi
+        # daemon 声明键与 docker 组同属 root 阶段安装面（ADR-0009；docker 在位才要求）
+        if have docker; then
+            if docker_daemon_declared_ok; then
+                step 'docker daemon 声明键在位（日志轮转 + live-restore）' OK
+            else
+                step 'docker daemon 声明键在位（日志轮转 + live-restore）' FAIL 'root 阶段受保护合并：sudo bash scripts/install-packages.sh'
+                missing=$((missing + 1))
+            fi
+        fi
+        target=${SUDO_USER:-$(id -un)}
+        if getent group docker 2>/dev/null | grep -qw "$target"; then
+            step 'docker 组' OK "$target 已在组"
+        else
+            step 'docker 组' FAIL "root 阶段 usermod：$target 入 docker 组——$handoff"; missing=$((missing + 1)); fi
+    fi
+    if desktop_stack_present; then
+        while read -r pkg; do
+            if dpkg -s "$pkg" >/dev/null 2>&1; then step "apt(桌面应用): $pkg" OK
+            else step "apt(桌面应用): $pkg" FAIL "$handoff"; missing=$((missing + 1)); fi
+        done < <(pkg_list desktop-apps.pkg)
+    else
+        step '桌面应用域' SKIP '非桌面机器形态（headless/WSL/容器）——ADR-0008'
+    fi
+    # Debian 命名兼容链接（与 install-packages.sh 的 compat_link 同判据：目标已可直呼或源命令缺失即无事）
+    local src name
+    while IFS='|' read -r src name _pkg; do
+        if have "$name" || ! have "$src"; then
+            step "兼容链接 $name" OK '已可直呼'
+        else
+            step "兼容链接 $name" FAIL "$handoff"; missing=$((missing + 1)); fi
+    done < <(compat_links)
+    # 默认 shell = bash（机器形态段 chsh；只读面以调用用户为对象——sudo 语境取 SUDO_USER）
+    target=${SUDO_USER:-$(id -un)}
+    cur_shell=$(getent passwd "$target" 2>/dev/null | cut -d: -f7)
+    if [ "$cur_shell" = "/bin/bash" ]; then
+        step '默认 shell = bash' OK
+    else
+        step '默认 shell = bash' FAIL "root 阶段 chsh——$handoff"; missing=$((missing + 1)); fi
+    return "$missing"
+}
+
+root_stage_complete() {
+    # root 阶段是否完成（只要结论）：逐项报告丢弃输出，仅取缺失件数
+    root_stage_report >/dev/null
+}
+
+# ===== 架构 =====
 # shellcheck disable=SC2120  # 可选参 ${1:-} 仅供 validate 离线自测（跨文件，shellcheck 看不见）；
 # 仓内唯一调用点 pinned_tarball_install 无参传——0.9.0（CI 容器 apt 版）对带默认值的可选参仍
 # 报 SC2120、0.11 不报，定点 disable 收口版本分歧（fresh-container 42372468935 三腿实录）
@@ -446,13 +517,15 @@ ldc_arch() {
     esac
 }
 
+# ===== 阶段运行与日志 =====
+
 run_stage() {
-    # run_stage <标签> <脚本> [参数…] —— 转发输出、判退出码、按 step 口径报告；返回脚本退出码
+    # run_stage <标签> <脚本> [参数…] —— 转发输出、返回脚本退出码。阶段脚本可独立运行、自带汇总行，
+    # 故成功不重复打印；失败补一行带阶段名的 FAIL（脚本早退没印汇总时仍有迹可循）
     local label=$1 script=$2 rc=0
     shift 2
     bash "$script" "$@" || rc=$?
-    if [ "$rc" -eq 0 ]; then step "$label" OK
-    else step "$label" FAIL "退出码 $rc"; fi
+    [ "$rc" -eq 0 ] || step "$label" FAIL "退出码 $rc"
     return "$rc"
 }
 
@@ -464,17 +537,11 @@ latest_bootstrap_log() {
     printf '%s\n' "$latest"
 }
 
-docker_daemon_declared_ok() {
-    # daemon.json 是否已含全部声明键（ADR-0009 受保护合并的断言口径）：
-    # target * declared == target ⟺ 声明的所有叶键在 target 中已同值（递归子集）
-    local declared f=/etc/docker/daemon.json
-    declared="$(ldc_repo)/configs/docker-daemon.json"
-    [ -f "$f" ] || return 1
-    jq -s -e '.[0] * .[1] == .[0]' "$f" "$declared" >/dev/null 2>&1
-}
-node_available() {
-    # node 可用性（效果级，ADR-0003 nvm/mise 共存）：PATH 直见，或 mise shims 在位，或 nvm 目录在位
-    command -v node >/dev/null 2>&1 && return 0
-    [ -x "$HOME/.local/share/mise/shims/node" ] && return 0
-    ls "$HOME"/.nvm/versions/node/*/bin/node >/dev/null 2>&1
+bootstrap_verdict() {
+    # bootstrap_verdict <日志> —— 日志里最后一条 [OK|FAIL|PENDING] 行（即 bootstrap 判定行：bootstrap.sh
+    # 把它留在全部 [状态] 行的最末）。先剥 ANSI 色码再按行首匹配——终端启动的 bootstrap 曾把带色
+    # 判定行写进日志，行首锚定对它全部落空（2026-12-19 修复；bootstrap.sh 侧同时不再着色）
+    local esc
+    esc=$(printf '\033')
+    sed "s/${esc}\[[0-9;]*m//g" "$1" | grep -E '^\[(OK|FAIL|PENDING)\] ' | tail -n 1
 }

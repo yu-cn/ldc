@@ -6,6 +6,7 @@
 # 状态口径：OK=已就位（重跑将跳过）· PLAN=将变更 · SKIP=不适用 · INFO=需机主手工（bootstrap 不代劳）
 # 退出码：0 = 预演完成（有无待办都算成功——这是投影不是断言）；1 = 预检失败（bootstrap 将在此中止）
 # 用法：bash scripts/plan-machine.sh   （ldc plan 同义）
+# 共读的声明表（防与安装面漂移）：core_pkgs / compat_links / DOCKER_PKGS / user_tools / dotfiles_map（均在 common.sh）
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/common.sh
@@ -27,7 +28,8 @@ render_plan() {
     local name=$1 src=$2 dst=$3 mode=$4 state
     state=$(dotfiles_entry_state "$src" "$dst" "$mode")
     case $state in
-        ok)     pstep "$name" OK '已与模板一致' ;;
+        ok)     if [ "$mode" = link ]; then pstep "$name" OK '符号链接已就位'
+                else pstep "$name" OK '已与模板一致'; fi ;;
         absent) pstep "$name" PLAN '将渲染 ← 模板' ;;
         drift)
             if [ "$mode" = render ] && [ -L "$dst" ]; then
@@ -61,23 +63,26 @@ else
     pstep '架构' FAIL '受支持架构仅 amd64/arm64（ADR-0006）——bootstrap 将在此中止'; exit 1
 fi
 
-phase '2/6 · root · apt 包清单与 gh'
+phase '2/6 · root · apt 包清单、兼容链接与 gh'
 while read -r pkg; do
     if dpkg -s "$pkg" >/dev/null 2>&1; then
         pstep "apt: $pkg" OK '已就位'
     else
         pstep "apt: $pkg" PLAN '将安装'
     fi
-done < <(pkg_list base-linux.pkg && pkg_list cli-tools.pkg)
-# fd/bat 兼容链接（install-packages.sh 同款判据：目标已可直呼或源命令缺失则无事可做）
-for pair in fdfind:fd batcat:bat; do
-    src=${pair%%:*} name=${pair##*:}
-    if have "$name" || ! have "$src"; then
-        pstep "兼容链接 $name" SKIP '已可直呼/无需兼容'
-    else
+done < <(core_pkgs)
+# fd/bat 兼容链接：与 install-packages.sh 的 compat_link 同判据；包未装时链接随本次包安装一并产生
+while IFS='|' read -r src name pkg; do
+    if have "$name"; then
+        pstep "兼容链接 $name" OK '已可直呼'
+    elif have "$src"; then
         pstep "兼容链接 $name" PLAN "$src → /usr/local/bin/$name"
+    elif dpkg -s "$pkg" >/dev/null 2>&1; then
+        pstep "兼容链接 $name" SKIP "$pkg 已装但无 $src 命令（无需兼容链接）"
+    else
+        pstep "兼容链接 $name" PLAN "随 $pkg 安装后 $src → /usr/local/bin/$name"
     fi
-done
+done < <(compat_links)
 if have gh; then
     pstep gh OK '已就位'
 else
@@ -87,12 +92,13 @@ fi
 opt=''
 for m in "$ROOT"/configs/*.pkg; do
     b=${m##*/}
-    case $b in base-linux.pkg|cli-tools.pkg|desktop-apps.pkg) continue ;; esac
+    case $b in base-linux.pkg|cli-tools.pkg|desktop-apps.pkg) continue ;;
+    esac
     opt+="${b%.pkg} "
 done
 [ -n "$opt" ] && pstep '可选包组' INFO "可用（显式指名安装）：${opt% }——sudo bash scripts/install-packages.sh <名>（ADR-0010）"
 
-phase '3/6 · root · 桌面应用域与 Docker'
+phase '3/6 · root · 桌面应用域、默认 shell 与 Docker'
 if ! desktop_stack_present; then
     pstep 'desktop-apps' SKIP '非桌面机器形态（headless/WSL/容器）'
 else
@@ -104,14 +110,22 @@ else
         fi
     done < <(pkg_list desktop-apps.pkg)
 fi
+# 默认 shell = bash（机器形态段的 chsh）：只读面以调用用户为操作对象——sudo 语境取 SUDO_USER，
+# 其余取当前用户（root 阶段的 root_target_user 在 user 语境下同为调用用户）
+target_user=${SUDO_USER:-$(id -un)}
+cur_shell=$(getent passwd "$target_user" 2>/dev/null | cut -d: -f7)
+if [ "$cur_shell" = "/bin/bash" ]; then
+    pstep '默认 shell' OK "$target_user 已是 bash"
+else
+    pstep '默认 shell' PLAN "$target_user：${cur_shell:-未知} → /bin/bash（重新登录生效）"
+fi
 # 跳过判定与安装面/断言面同读 docker_skipped（单一来源）：无 systemd 中间态 bootstrap 会跳过 docker 域
 if docker_skipped; then
     pstep docker SKIP '外部 LDC_SKIP_DOCKER 或 systemd 未生效中间态——生效后重跑补装'
 elif have docker; then
     pstep docker OK '已就位'
-    target_user=${SUDO_USER:-$(id -un)}
     if getent group docker 2>/dev/null | grep -qw "$target_user"; then
-        pstep 'docker 组' SKIP "$target_user 已在组"
+        pstep 'docker 组' OK "$target_user 已在组"
     else
         pstep 'docker 组' PLAN "$target_user 将入组（重新登录生效）"
     fi
@@ -124,42 +138,21 @@ elif have docker; then
     fi
 else
     pstep docker PLAN '将配置 download.docker.com 官方 apt 源并安装（ADR-0019）'
-    pstep 'docker 组' PLAN '将把调用用户加入 docker 组（重新登录生效）'
+    pstep 'docker 组' PLAN "将把 $target_user 加入 docker 组（重新登录生效）"
 fi
 
 phase '4/6 · user 工具（uv / mise / starship / lazygit / 字体）'
-UV_VERSION="$(pin_of uv-version)" || exit 1
-uv_bin="$HOME/.local/bin/uv"
-if [ -x "$uv_bin" ] && version_matches "$("$uv_bin" --version 2>/dev/null || true)" "$UV_VERSION"; then
-    pstep uv OK "= 钉子 $UV_VERSION"
-else
-    pstep uv PLAN "将安装/升级到钉子 $UV_VERSION"
-fi
-MISE_VERSION="$(pin_of mise-version)" || exit 1
-mise_bin="$HOME/.local/bin/mise"
-if [ -x "$mise_bin" ] && version_matches "$("$mise_bin" --version 2>/dev/null || true)" "$MISE_VERSION"; then
-    pstep mise OK "= 钉子 $MISE_VERSION"
-else
-    pstep mise PLAN "将安装/升级到钉子 $MISE_VERSION"
-fi
+while IFS='|' read -r name pinfile bin; do
+    if pin_satisfied "$pinfile" "$HOME/$bin"; then
+        pstep "$name" OK "= 钉子 $(pin_of "$pinfile")"
+    else
+        pstep "$name" PLAN "将安装/升级到钉子 $(pin_of "$pinfile")"
+    fi
+done < <(user_tools)
 if node_available; then
     pstep node OK '可用'
 else
     pstep node PLAN '将经 mise 安装 LTS'
-fi
-SS_VERSION="$(pin_of starship-version)" || exit 1
-ss_bin="$HOME/.local/bin/starship"
-if [ -x "$ss_bin" ] && version_matches "$("$ss_bin" --version 2>/dev/null || true)" "$SS_VERSION"; then
-    pstep starship OK "= 钉子 $SS_VERSION"
-else
-    pstep starship PLAN "将安装/升级到钉子 $SS_VERSION"
-fi
-LG_VERSION="$(pin_of lazygit-version)" || exit 1
-lg_bin="$HOME/.local/bin/lazygit"
-if [ -x "$lg_bin" ] && version_matches "$("$lg_bin" --version 2>/dev/null || true)" "$LG_VERSION"; then
-    pstep lazygit OK "= 钉子 $LG_VERSION"
-else
-    pstep lazygit PLAN "将安装/升级到钉子 $LG_VERSION"
 fi
 if ! desktop_stack_present; then
     pstep '字体' SKIP '非桌面机器形态（headless/WSL/容器）'
@@ -174,9 +167,9 @@ else
     fi
 fi
 phase '5/6 · dotfiles 与身份'
-while IFS='|' read -r name tmpl target _gate mode; do
+while IFS='|' read -r name tmpl target mode; do
     render_plan "$name" "$ROOT/$tmpl" "$HOME/$target" "$mode"
-done < <(dotfiles_map_entries)
+done < <(dotfiles_map)
 if [ -e "$HOME/.bashrc.local" ]; then
     pstep '.bashrc.local' OK '自留地在位（机主维护）'
 else
@@ -201,7 +194,7 @@ else
 fi
 if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
     if [ "$(git -C "$ROOT" config core.hooksPath)" = ".githooks" ]; then
-        pstep 'hooksPath' SKIP '已接线 .githooks'
+        pstep 'hooksPath' OK '已接线 .githooks'
     else
         pstep 'hooksPath' PLAN '将接线 .githooks'
     fi

@@ -5,22 +5,24 @@
 #   ldc | ldc status    只读快照（秒级）：与 origin/main 差距 / dotfiles 落点漂移 / 身份状态
 #                         / root 阶段完成度 / 最近 bootstrap 判定行；--json 单行机器可读出口
 #   ldc plan            干跑预演（只读零变更）：重跑收敛会做什么——sudo/重跑前先看一眼
-#   ldc sync [--full]   手动更新/回归：fetch → 落后则 pull（--ff-only）→ bootstrap → verify 全量；
-#                              已收敛且声明未变（收敛账本，ADR-0021）跳过 bootstrap 仅 quick 断言
-#                              秒级复核；--full 强制全量
+#   ldc sync            手动更新/回归：fetch → 落后则 pull（--ff-only）→ bootstrap → verify 全量
+#                              （恒全量；--full 旗标已废弃、保留为空操作，ADR-0026）
 #   ldc verify [--full] 机器断言；默认 --quick 秒级，--full 含桌面域 gsettings 读值比对
 #   ldc audit           清单准入对账（只读）：自装未声明 / 已声明未装
 #   ldc triage          dotfiles 落点漂移分流（交互式：逐文件 吸收/重渲染/跳过）
+#   ldc exit [--yes] [--keep-tools]
+#                       退出 LDC：默认预演；声明面全退、数据面不动（--keep-tools 只删机器状态，ADR-0024）
 #   ldc log [N]         最近一次 bootstrap 日志尾部（默认 40 行）
 #   ldc help [命令]     总览或单命令详解；-h/--help 同义
 #   ldc version         版本（git describe）；-v/--version 同义
 # 子命令后接 -h/--help 出该命令详解；退出码：0 成功 · 1 失败 · 2 有待办手工步骤（sync）
 set -uo pipefail
 # readlink -f 解析真实路径：本命令会经 ~/.local/bin/ldc 符号链接调用（bootstrap 安装），
-# 不解析的话 BASH_SOURCE 是链接路径，定位不到 scripts/lib
-SELF="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+# 不解析的话 BASH_SOURCE 是链接路径，定位不到 scripts/lib。ROOT = 本脚本所在仓库；
+# $repo = ~/.ldc 指针指向的「本机已安装的仓库」（两者通常相同，定位机制见下方仓库定位段）
+ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 # shellcheck source=scripts/lib/common.sh
-. "$SELF/scripts/lib/common.sh"
+. "$ROOT/scripts/lib/common.sh"
 
 LDC_COMMANDS='status sync verify plan audit triage exit log help version'
 cmd="${1:-status}"
@@ -28,7 +30,7 @@ cmd="${1:-status}"
 
 ldc_version() {
     local v
-    v=$(git -C "$SELF" describe --tags --always --dirty 2>/dev/null) || v=''
+    v=$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null) || v=''
     printf '%s' "${v:-v0.0.0-unknown}"
 }
 
@@ -43,41 +45,44 @@ print_topic_help() {
   按 bootstrap 的安装面与声明逐项比对，投影重跑收敛会做什么：
   [OK] 已就位 / [PLAN] 将变更 / [SKIP] 不适用 / [INFO] 需机主手工。
   与 verify 互补——verify 断言现状对不对，plan 投影跑一遍会发生什么；sudo/重跑前先看一眼。' ;;
-            sync) echo 'ldc sync [--full] — 手动更新/回归入口（ADR-0022）
+            sync) echo 'ldc sync — 手动更新/回归入口（ADR-0022）
   顺序：fetch（失败即中止，不做盲同步）→ 落后则 pull --ff-only（本地领先/分叉一律中止交人工；
   钉版形态 detached HEAD 跳过仓库同步、仅收敛机器）→
   bootstrap 全阶段（sudo 需密码时末尾出交接命令）→ verify 全量。
-  快速路径（ADR-0021）：收敛账本记「上次达终态时的 HEAD」，与当前 HEAD 一致且工作区干净——
-  跳过 bootstrap 仅 verify --quick（秒级复核）；账本缺失/损坏/不匹配、工作区脏一律回退全量
-  （假账本会假绿，宁可慢不可假绿）。--full 强制全量。
+  恒全量——一次性配置姿态下 sync 是罕见的显式动作，收敛账本快速路径已退役（ADR-0026）；
+  --full 旗标已废弃，保留为空操作（下个 MAJOR 移除）。
   任一段 FAIL 即非零退出；bootstrap 有待办（exit 2）时跳过 verify 并列出待办。' ;;
             verify) echo 'ldc verify [--full] — 机器断言
-  五组断言：dotfiles 落点与模板一致（ADR-0015 内容断言）/ 身份 / 包清单核销（root 阶段完成度）
-  / 语言栈 / 桌面域。默认 --quick（秒级）；--full 加桌面域 gsettings 读值比对。任一 FAIL 退出码 1。' ;;
+  六组断言：dotfiles 落点与模板一致（ADR-0015 内容断言）与钩子接线 / 身份 / root 阶段完成度
+  （通用核心清单逐包、gh、Docker 与 daemon 声明键、docker 组、桌面应用清单、fd/bat 兼容链接、默认 shell）
+  / 语言栈与版本钉子 / 桌面域 / WSL 形态（systemd 生效）。
+  默认 --quick（秒级）；--full 加桌面域 gsettings 读值比对。任一 FAIL 退出码 1。' ;;
             triage) echo 'ldc triage — dotfiles 落点漂移分流（交互式）
   机器侧工具会直改落点渲染物（gh auth setup-git 等，ADR-0015）；本命令逐文件给出
-  「吸收进模板（显式暂存）/ 还原为模板重渲染」的处置入口（ADR-0003 判据）。
-  verify 的「落点与模板一致」断言 FAIL 时也会指向这里。' ;;
+  「吸收进模板（显式暂存）/ 还原为模板重渲染」的处置入口（ADR-0003 判据）。' ;;
             audit) echo 'ldc audit — 清单准入对账（只读，exit 恒 0）
   两个方向：①自装未声明（apt-mark showmanual 对全部 .pkg 并集的差集，滤掉系统底座）——
   清单准入候选：每台机器都要的吸收进 .pkg，仅本机要的属机器自留；②已声明未装——收敛待办
   （root 交接 / install-packages.sh <组>）。这是对账报告不是断言，核销语义在 verify。' ;;
             exit) echo 'ldc exit [--yes] [--keep-tools] — 退出 LDC（ADR-0024，对齐 wdc exit 同构）
-T2 完整退出（默认）：apt 核心域卸载（含 gh；共享资源豁免：libatomic1/fontconfig/curl/wget）+ gh 官方源清理
+完整退出（默认）：apt 核心域卸载（含 gh；共享资源豁免：libatomic1/fontconfig/curl/wget）+ gh 官方源清理
 + uv/mise/starship/lazygit 二进制卸载（数据面 runtime/venv/cache 不动）+ dotfiles 落点（.bak 还原/无则删）
-+ 状态删除（账本/指针/ldc 链接/env.sh）。--keep-tools=T1 只删状态。默认预演（非 tty 自动）——执行加 --yes。
-不代跑：Docker 引擎、桌面应用域 code/Chrome/ibus-rime（均打印指引）、可选包组（自管）、NF 字体（共享资源）。幂等失败重跑。' ;;
++ 状态删除（渲染账本/指针/ldc 链接）。--keep-tools 只删机器状态，工具与 dotfiles 原样保留。
+默认预演（非 tty 自动）——执行加 --yes。
+不代跑：Docker 引擎、桌面应用域 code/Chrome/ibus-rime（均打印指引）、可选包组（自管）、NF 字体（共享资源）。
+幂等，失败重跑。' ;;
             log) echo 'ldc log [N] — 最近一次 bootstrap 日志尾部（默认 40 行）' ;;
             *) cat <<'EOF'
 ldc — LDC 开发环境一键工具（裸命令只读快照；仓库在 ~/.ldc 指向的路径）
 
   ldc | ldc status     只读快照（秒级）：远端差距 / dotfiles 漂移 / 身份 / root 阶段 / 最近 bootstrap
   ldc plan             干跑预演（只读零变更）：重跑收敛会做什么——sudo/重跑前先看一眼
-  ldc sync [--full]   手动更新/回归：fetch → pull → bootstrap → verify 全量；已收敛且声明未变
-                             走快速路径仅 quick 断言（收敛账本，ADR-0021）；--full 强制全量
+  ldc sync             手动更新/回归：fetch → pull → bootstrap → verify 全量（恒全量，ADR-0026）
   ldc verify [--full]  机器断言（默认 --quick；--full 含桌面域读值比对）
   ldc audit            清单准入对账（只读）：自装未声明 / 已声明未装
   ldc triage           dotfiles 落点漂移分流（逐文件 吸收/重渲染，交互式）
+  ldc exit [--yes] [--keep-tools]
+                       退出 LDC：默认预演；声明面全退、数据面不动（ADR-0024）
   ldc log [N]          最近一次 bootstrap 日志尾部（默认 40 行）
   ldc help [命令]      本总览或单命令详解（-h/--help 同义；子命令后接 -h 同理）
   ldc version          版本（-v/--version 同义）
@@ -151,7 +156,7 @@ repo_ahead_behind() {
     printf '%s\n' "${counts:-0 0}"
 }
 
-# --- 仓库定位：~/.ldc 指针（bootstrap 的 dotfiles 阶段写入）---
+# --- 仓库定位：~/.ldc 指针（bootstrap 的 dotfiles 阶段写入；get.sh 复用同一指针）---
 repo=$(head -n1 "$HOME/.ldc" 2>/dev/null || true)
 if [ -z "$repo" ] || [ ! -f "$repo/bootstrap.sh" ]; then
     # 自描述失败（ADR-0015）：渲染拷贝后仓库缺席只影响 CLI 自身——报错即带恢复路径
@@ -189,11 +194,11 @@ case $cmd in
         fi
         drift_count=0
         drift_names=()
-        while IFS='|' read -r name _tmpl target _gate mode; do
-            if [ "$(dotfiles_entry_state "$repo/$_tmpl" "$HOME/$target" "$mode")" = drift ]; then
+        while IFS='|' read -r name tmpl target mode; do
+            if [ "$(dotfiles_entry_state "$repo/$tmpl" "$HOME/$target" "$mode")" = drift ]; then
                 drift_count=$((drift_count + 1)); drift_names+=("$name")
             fi
-        done < <(dotfiles_map_entries)
+        done < <(dotfiles_map)
         identity_ok=0; git_identity_ok && identity_ok=1
         root_done=0; root_stage_complete && root_done=1
         root_handoff=''
@@ -201,16 +206,7 @@ case $cmd in
         last_log='' last_verdict=''
         if log_file=$(latest_bootstrap_log); then
             last_log=$(basename "$log_file")
-            last_verdict=$(grep -E '^\[(OK|FAIL|PENDING)\] ' "$log_file" | tail -n 1)
-        fi
-        # 参考资源对账提醒（ADR-0014；wsl-comfort 是参考资源非上游——2026-11-07 主人定性）：
-        # 距上次 check-upstream 超 30 天提示补课——只提醒不巡检（对齐 wdc）
-        upstream_days=-1
-        ledger="$repo/docs/upstream-ledger.md"
-        if [ -f "$ledger" ] \
-           && last=$(grep -oE '\| 20[0-9]{2}-[0-9]{2}-[0-9]{2} ' "$ledger" | tr -d '| ' | sort -r | head -n 1) \
-           && [ -n "$last" ]; then
-            upstream_days=$(( ($(date +%s) - $(date -d "$last" +%s)) / 86400 ))
+            last_verdict=$(bootstrap_verdict "$log_file")
         fi
         if [ "$json" -eq 1 ]; then
             # 单行紧凑 JSON（工单01）：字符串一律过转义，手工拼装不引入 jq 运行时依赖（validate 红线）
@@ -231,18 +227,16 @@ case $cmd in
             [ "$drift_count" -gt 0 ] && hints+=('ldc triage')
             [ "$identity_ok" -eq 0 ] && hints+=('编辑 ~/.gitidentity')
             [ "$root_done" -eq 0 ] && hints+=("root 交接：$root_handoff")
-            [ "$upstream_days" -gt 30 ] && hints+=('bash scripts/check-upstream.sh 并记账 docs/upstream-ledger.md')
             last_json=null
             [ -n "$last_log" ] && last_json="{\"log\":\"$(json_escape "$last_log")\",\"verdict\":\"$(json_escape "$last_verdict")\"}"
-            upstream_json=null
-            [ "$upstream_days" -ge 0 ] && upstream_json="{\"days\":$upstream_days}"
             identity_b=false; [ "$identity_ok" -eq 1 ] && identity_b=true
             root_b=false; [ "$root_done" -eq 1 ] && root_b=true
-            printf '{"tool":"ldc","version":"%s","command":"status","repo":{"state":"%s","ahead":%s,"behind":%s},"dotfiles":{"drift_count":%s,"drift_items":%s},"identity":{"ok":%s},"root_stage":{"complete":%s,"handoff":"%s"},"last_bootstrap":%s,"upstream_check":%s,"hints":%s}\n' \
+            # upstream_check：已废弃的键（参考资源检查提醒退役，ADR-0026）——暂留恒 null，下个 MAJOR 移除
+            printf '{"tool":"ldc","version":"%s","command":"status","repo":{"state":"%s","ahead":%s,"behind":%s},"dotfiles":{"drift_count":%s,"drift_items":%s},"identity":{"ok":%s},"root_stage":{"complete":%s,"handoff":"%s"},"last_bootstrap":%s,"upstream_check":null,"hints":%s}\n' \
                 "$(ldc_version)" "$repo_state" "${ahead:-0}" "${behind:-0}" \
                 "$drift_count" "$(json_str_array "${drift_names[@]}")" \
                 "$identity_b" "$root_b" "$(json_escape "$root_handoff")" \
-                "$last_json" "$upstream_json" "$(json_str_array "${hints[@]}")"
+                "$last_json" "$(json_str_array "${hints[@]}")"
             exit 0
         fi
         phase 'ldc status · 只读快照'
@@ -266,7 +260,7 @@ case $cmd in
             step '身份文件' FAIL '未填写——编辑 ~/.gitidentity（占位已生成）；不填则 git 拒绝提交'
         fi
         if [ "$root_done" -eq 1 ]; then
-            step 'root 阶段' OK '包清单已核销'
+            step 'root 阶段' OK '写入面逐项在位'
         else
             step 'root 阶段' FAIL "未完成——交接命令：$root_handoff"
         fi
@@ -275,25 +269,19 @@ case $cmd in
         else
             step '最近 bootstrap' INFO 'logs/ 尚无日志'
         fi
-        if [ "$upstream_days" -ge 0 ]; then
-            if [ "$upstream_days" -gt 30 ]; then
-                step '参考资源检查' INFO "距上次 $upstream_days 天——bash scripts/check-upstream.sh 并记账 docs/upstream-ledger.md"
-            else
-                step '参考资源检查' OK "距上次 $upstream_days 天"
-            fi
-        fi
         ;;
 
     sync)
-        # 完成 BEL（工单04）：trap EXIT 覆盖本分支全部收尾路径（快速路径 OK/FAIL、
-        # bootstrap FAIL/PENDING、verify 收尾）——切走窗口结束有感知
+        # 完成 BEL（工单04）：trap EXIT 覆盖本分支全部收尾路径（FAIL、bootstrap FAIL/PENDING、verify 收尾）
+        # ——切走窗口结束有感知
         trap 'printf "\a"' EXIT
-        full=0
+        deprecated_full=0
         if [ $# -gt 0 ]; then
-            if [ "$1" = "--full" ]; then full=1; shift
-            else printf 'ldc: sync 不认得参数「%s」（可用：--full 强制全量）\n' "$1" >&2; exit 1; fi
+            if [ "$1" = "--full" ]; then deprecated_full=1; shift
+            else printf 'ldc: sync 不认得参数「%s」（sync 恒全量，无需旗标）\n' "$1" >&2; exit 1; fi
         fi
         phase 'ldc sync · 仓库'
+        [ "$deprecated_full" -eq 1 ] && step 'sync' INFO '--full 已废弃——sync 恒全量（ADR-0026）；下个 MAJOR 移除，届时去掉旗标即可'
         if ! git -C "$repo" remote get-url origin >/dev/null 2>&1; then
             step '仓库' INFO '无 origin 远端——跳过仓库同步'
         elif ! git -C "$repo" symbolic-ref -q HEAD >/dev/null; then
@@ -318,27 +306,8 @@ case $cmd in
                 step '仓库' OK '已与 origin/main 一致'
             fi
         fi
+        # 恒全量（ADR-0026）：一次性配置姿态下 sync 是罕见的显式动作，不做「已收敛则跳过」的快速路径
         phase 'ldc sync · bootstrap'
-        # 快速路径（ADR-0021）：账本 commit == HEAD 且工作区干净 → 跳过 bootstrap 仅 verify --quick。
-        # 脏树守卫：未提交的声明编辑不改 HEAD——只判账本会漏，工作区脏一律全量；账本缺失/损坏/
-        # 不匹配回退全量（假账本会假绿，宁可慢不可假绿）
-        if [ "$full" -eq 0 ]; then
-            head_sha=$(git -C "$repo" rev-parse HEAD 2>/dev/null || true)
-            if [ -n "$head_sha" ] \
-               && [ -z "$(git -C "$repo" status --porcelain 2>/dev/null)" ] \
-               && led_sha=$(converged_ledger_get) \
-               && [ "$led_sha" = "$head_sha" ]; then
-                step 'bootstrap' SKIP "快速路径——已收敛且声明未变（账本 commit ${head_sha:0:7} == HEAD，ADR-0021）"
-                phase 'ldc sync · verify（快速路径 quick）'
-                if bash "$repo/scripts/verify-machine.sh" --quick; then
-                    step '快速路径' OK '全绿——声明有变（新提交）或 --full 时回全量'
-                    exit 0
-                else
-                    step '快速路径' FAIL 'quick 断言未过——ldc sync --full 全量收敛排查'
-                    exit 1
-                fi
-            fi
-        fi
         rc=0
         bash "$repo/bootstrap.sh" || rc=$?
         if [ "$rc" -eq 1 ]; then
@@ -378,7 +347,7 @@ case $cmd in
         ;;
 
     exit)
-        # ADR-0024：声明面全退数据面不动（--yes 执行/--keep-tools 只退状态；非交互无 --yes 预演）
+        # ADR-0024：声明面全退数据面不动（--yes 执行/--keep-tools 只删状态；非交互无 --yes 预演）
         bash "$repo/scripts/exit-ldc.sh" "$@"
         exit $?
         ;;

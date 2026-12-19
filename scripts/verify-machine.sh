@@ -4,10 +4,11 @@
 # 六组断言（对齐 WDC verify-machine.ps1 风格）：
 #   ① dotfiles 落点与模板一致（ADR-0015 内容断言，断效果不断实现；落点映射见 common.sh dotfiles_map）+ hooksPath
 #   ② gitidentity 存在且非占位（未填 = FAIL 是设计内护栏；LDC_SMOKE=1 容器冒烟降为存在性检查）
-#   ③ 包清单核销（dpkg -s 逐项；即 root 阶段完成度）
-#   ④ 语言栈与工具钉子（mise/uv/starship/lazygit = 钉子、node 可用、env.sh 事实文件在位）
-#   ⑤ 桌面域（gsettings 读值比对；无会话 SKIP）
-#   ⑥ WSL 形态（默认 shell=bash / systemd 生效——工单12 自 WDC probe.sh 移交，安装面 install-packages.sh 同口径）
+#   ③ root 阶段完成度（common.sh root_stage_report：与 install-packages.sh 的写入面逐项镜像——通用核心
+#      清单逐包、gh、Docker 二进制与 daemon 声明键、docker 组、桌面应用清单、fd/bat 兼容链接、默认 shell）
+#   ④ 语言栈与版本钉子（common.sh user_tools 表逐项 + node 可用）
+#   ⑤ 桌面域（gsettings 读值比对；非桌面机器 SKIP）
+#   ⑥ WSL 形态（systemd 生效——工单12 自 WDC probe.sh 移交；写入归 WDC，本仓只断效果）
 # 用法：bash scripts/verify-machine.sh [--quick]   --quick 跳过 gsettings 读值比对（秒级）
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -33,8 +34,8 @@ assert_that() {
 # assert_pin <名称> <钉子文件> <二进制>——断言与 install-user-tools 的收敛语义同宽：漂移→重跑 bootstrap 即收敛
 assert_pin() {
     local name=$1 pinfile=$2 bin=$3 pin
-    pin="$(pin_of "$pinfile")" || exit 1
-    if [ -x "$bin" ] && version_matches "$("$bin" --version 2>/dev/null)" "$pin"; then
+    pin=$(pin_of "$pinfile") || exit 1
+    if pin_satisfied "$pinfile" "$bin"; then
         step "$name = 钉子（$pin）" OK
     else
         step "$name = 钉子（$pin）" FAIL '重跑 bootstrap（user 工具阶段）'
@@ -54,9 +55,9 @@ assert_dotfiles() {
         FAILS=$((FAILS + 1))
     fi
 }
-while IFS='|' read -r name tmpl target _gate mode; do
+while IFS='|' read -r name tmpl target mode; do
     assert_dotfiles "$name" "$ROOT/$tmpl" "$HOME/$target" "$mode"
-done < <(dotfiles_map_entries)
+done < <(dotfiles_map)
 assert_that 'pre-commit 钩子已接线' 'git config core.hooksPath .githooks（或重跑 bootstrap）' \
     '[ "$(git -C "$ROOT" config core.hooksPath)" = ".githooks" ]'
 
@@ -69,37 +70,18 @@ else
         '[ -n "$(git config --global --includes --get user.name)" ] && [ -n "$(git config --global --includes --get user.email)" ]'
 fi
 
-phase '3/6 · 包清单核销（root 阶段完成度）'
-while read -r pkg; do
-    assert_that "apt: $pkg" "root 阶段待交接：$(root_handoff_cmd)" \
-        "dpkg -s $pkg"
-done < <(pkg_list base-linux.pkg && pkg_list cli-tools.pkg)
-assert_that 'gh 在位' 'root 阶段安装（官方 apt 源）' 'command -v gh'
-if docker_skipped; then
-    step 'docker 在位' SKIP '外部 LDC_SKIP_DOCKER 或 systemd 未生效中间态'
-else
-    assert_that 'docker 在位' 'root 阶段安装（download.docker.com 官方 apt 源，ADR-0019）' 'command -v docker'
-    assert_that 'docker daemon 声明键在位（日志轮转 + live-restore）' \
-        'root 阶段受保护合并：sudo bash scripts/install-packages.sh' \
-        'have docker && docker_daemon_declared_ok'
-fi
-if ! desktop_stack_present; then
-    step '桌面应用域' SKIP '非桌面机器形态（headless/WSL/容器）——ADR-0008'
-else
-    while read -r pkg; do
-        assert_that "apt(桌面应用): $pkg" "root 阶段待交接：$(root_handoff_cmd)" "dpkg -s $pkg"
-    done < <(pkg_list desktop-apps.pkg)
-fi
+phase '3/6 · root 阶段完成度（与安装面逐项镜像）'
+# 逐项判定只在 common.sh root_stage_report 一处（ldc status / bootstrap 交接核销同读）；此处直接印出其报告
+missing=0
+root_stage_report || missing=$?
+FAILS=$((FAILS + missing))
 
 phase '4/6 · 语言栈与架构'
 assert_that '架构受支持（amd64/arm64）' 'LDC 仅支持 amd64/arm64（ADR-0006）' 'ldc_arch >/dev/null'
-assert_pin mise mise-version "$HOME/.local/bin/mise"
-assert_pin uv uv-version "$HOME/.local/bin/uv"
-assert_pin starship starship-version "$HOME/.local/bin/starship"
-assert_pin lazygit lazygit-version "$HOME/.local/bin/lazygit"
+while IFS='|' read -r name pinfile bin; do
+    assert_pin "$name" "$pinfile" "$HOME/$bin"
+done < <(user_tools)
 assert_that 'node 可用' 'node 由 mise 或机器自留地（如 nvm）提供——重跑 bootstrap' 'node_available'
-assert_that '~/.config/ldc/env.sh 在位（工具布局事实，ADR-0015）' '重跑 bash bootstrap.sh（user 工具阶段）' \
-    '[ -f "$HOME/.config/ldc/env.sh" ]'
 
 phase '5/6 · 桌面域'
 if ! desktop_stack_present; then
@@ -125,14 +107,10 @@ else
     fi
 fi
 
-phase '6/6 · WSL 形态（shell 断言与安装面同口径；systemd 断效果——写入归 WDC，ADR-0021）'
-# 默认 shell = bash：本仓 dotfiles 以 bash 为壳；与 root 阶段 chsh 同口径（任何形态一致——
-# 容器 root 冒烟的 /bin/bash 天然满足）
-assert_that '默认 shell = bash' 'root 阶段 chsh——重跑 bootstrap 即收敛' \
-    '[ "$(getent passwd "$(whoami)" | cut -d: -f7)" = "/bin/bash" ]'
+phase '6/6 · WSL 形态（systemd 断效果——写入归 WDC，ADR-0021）'
 # systemd 生效：仅 WSL 形态断言（刚启用未重启的中间态会 FAIL——提示语给出收敛路径）；
-# wsl.conf 写入归 WDC 单一实现（ADR-0021）——本断言只断效果（Docker 域依赖），断言面不随管理权走；
-# 纯 Linux/容器不在此列（此前从未断言，不扩面）
+# wsl.conf 写入归 WDC 单一实现——本断言只断效果（Docker 域依赖），断言面不随管理权走；
+# 纯 Linux/容器不在此列（此前从未断言，不扩面）。「默认 shell = bash」断言在第 3 组（root 阶段完成度）
 if is_wsl; then
     assert_that 'systemd 生效' 'systemd 未生效——wsl --shutdown 后下次进入生效，重跑 wdc bootstrap 补装 docker 域（wsl.conf 写入归 WDC，ADR-0021）' \
         '[ -d /run/systemd/system ]'

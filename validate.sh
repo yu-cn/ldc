@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # validate.sh — 无副作用校验入口（独立可用，不需要 root）：
 #   1. bash -n 全部脚本     2. shellcheck（已装则硬把关；未装警告放行——CI 兜底）
-#   3. 清单格式检查（.pkg / .gsettings / 版本钉子 / dotfiles 模板在位）
-# pre-commit 钩子与 CI validate.yml 跑的也是本脚本（校验口径单一来源）
+#   3. 清单格式检查（.pkg / .gsettings / 版本钉子 / dotfiles 模板在位）+ 关键机制自测（离线单测）
+# pre-commit 钩子与 CI validate.yml 跑的也是本脚本（校验口径单一来源）。
+# --preflight：只跑 1 与 3 的清单格式段（跳过 shellcheck 与机制自测）——bootstrap 第 2 阶段用：
+#   用户机器上只验「声明是否可读」；lint 与自测守的是开发者，归 pre-commit / CI（ADR-0027）
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/lib/common.sh
 . "$ROOT/scripts/lib/common.sh"
+PREFLIGHT=0
+[ "${1:-}" = "--preflight" ] && PREFLIGHT=1
 fail=0
 
 # 受检脚本面：三个根入口 + scripts/ 递归 + 钩子（pre-commit 为 POSIX sh，bash -n 可解析其子集）
@@ -27,7 +31,9 @@ for f in "${sh_files[@]}"; do
 done
 
 phase 'Validate 2/3 · shellcheck'
-if have shellcheck; then
+if [ "$PREFLIGHT" -eq 1 ]; then
+    step shellcheck SKIP '--preflight：开发面把关归 pre-commit / CI（ADR-0027）'
+elif have shellcheck; then
     for f in "${sh_files[@]}"; do
         rel=${f#"$ROOT"/}
         out=$(shellcheck --severity=warning "$f" 2>&1)
@@ -92,7 +98,8 @@ for f in dotfiles/linux/bashrc dotfiles/linux/gitconfig dotfiles/shared/starship
         fail=$((fail + 1))
     fi
 done
-# 关键机制自测（离线单测；CI 冒烟补真实下载面，这里补逻辑面）
+# 关键机制自测（离线单测；CI 冒烟补真实下载面，这里补逻辑面）——开发面把关，bootstrap 预检不跑（ADR-0027）
+self_tests() {
 arch_ok=1
 [ "$(ldc_arch x86_64)" = amd64 ] || arch_ok=0
 [ "$(ldc_arch aarch64)" = arm64 ] || arch_ok=0
@@ -228,7 +235,7 @@ else
 fi
 # 落点映射自测：dotfiles_map 引用的每个模板必须真实存在（防映射与仓库漂移）
 map_bad=''
-while IFS='|' read -r _name tmpl _target _gate _mode; do
+while IFS='|' read -r _name tmpl _target _mode; do
     [ -f "$ROOT/$tmpl" ] || map_bad+=" $tmpl"
 done < <(dotfiles_map)
 if [ -z "$map_bad" ]; then
@@ -237,15 +244,117 @@ else
     step '落点映射自测（dotfiles_map）' FAIL "模板缺失：$map_bad"
     fail=$((fail + 1))
 fi
-# bashrc 事实外置契约自测（ADR-0015）：模板只经 env.sh 取工具布局事实——不得再硬编码
-# fzf 示例路径（上游换布局只改安装器，改回来即违约）
-br_ok=1
-grep -q '.config/ldc/env.sh' "$ROOT/dotfiles/linux/bashrc" || br_ok=0
-grep -q 'doc/fzf/examples' "$ROOT/dotfiles/linux/bashrc" && br_ok=0
-if [ "$br_ok" -eq 1 ]; then
-    step 'bashrc 事实外置契约自测（ADR-0015）' OK '仅 source env.sh，无硬编码工具路径'
+# 声明表自测：user_tools 的钉子文件必须在位、二进制落在 ~/.local/bin（安装面的实际落点）；
+# compat_links 的源包必须在通用核心清单内（链接随该包安装才有意义）
+table_bad=''
+while IFS='|' read -r name pinfile bin; do
+    [ -f "$ROOT/configs/$pinfile" ] || table_bad+=" 缺钉子文件 $pinfile"
+    case $bin in .local/bin/*) ;; *) table_bad+=" $name 的落点不在 .local/bin" ;; esac
+done < <(user_tools)
+while IFS='|' read -r _src _name pkg; do
+    core_pkgs | grep -qx "$pkg" || table_bad+=" 兼容链接源包 $pkg 不在通用核心清单"
+done < <(compat_links)
+if [ -z "$table_bad" ]; then
+    step '声明表自测（user_tools / compat_links）' OK '钉子文件在位 · 落点在 .local/bin · 链接源包在核心清单'
 else
-    step 'bashrc 事实外置契约自测（ADR-0015）' FAIL '模板又硬编码了工具布局路径（应走 env.sh 事实文件）'
+    step '声明表自测（user_tools / compat_links）' FAIL "表项与仓库不符：$table_bad"
+    fail=$((fail + 1))
+fi
+# 工作流 run 脚本语法检查：GitHub 把 run 块原文交给 shell 执行，YAML 能解析不代表脚本能跑
+# （2026-12-19 实录：fresh-container 退出腿一行 if 被敲成 }，YAML 解析与肉眼审阅都不报）。
+# 不引入 YAML 解析依赖——只认本仓在用的两种形态：`run: |` 字面块（按缩进取块、去公共缩进）与单行
+# `run: <命令>`。默认按 sh 语法检查（容器任务的默认 shell 是 sh -e {0}，见 CI 日志的 shell 行）；
+# 步骤在 run 之前写了 `shell: bash` 才按 bash 检查
+wf_dir=$(mktemp -d)
+wf_list=$(
+    for wf in "$ROOT"/.github/workflows/*.yml; do
+        awk -v dir="$wf_dir" -v fname="${wf##*/}" '
+            function indent() { return match($0, /[^ ]/) ? RSTART - 1 : -1 }
+            function flush(   i) {
+                if (n > 0) {
+                    for (i = 1; i <= n; i++) print substr(blk[i], min + 1) > out
+                    close(out)
+                    printf "%s\t%s\t%s\t%s\n", out, fname, shmode, stname
+                }
+                n = 0; min = 99999; out = ""
+            }
+            {
+                ind = indent()
+                if (inblk) {
+                    if (ind < 0) { blk[++n] = ""; next }          # 块内空行
+                    if (ind > runind) { blk[++n] = $0; if (ind < min) min = ind; next }
+                    flush(); inblk = 0
+                }
+                if (ind < 0) next
+                if ($0 ~ /^ *- / || $0 ~ /^ *-[a-z]+:/) # tab 属 IFS 空白，连续分隔符会被并掉——空字段用占位符
+                { shmode = "sh"; stname = "-" }
+                if ($0 ~ /^ *shell: *bash/) shmode = "bash"
+                if ($0 ~ /^ *-? *run: *\|/) { inblk = 1; runind = ind; out = sprintf("%s/block-%03d.sh", dir, ++k); next }
+                if ($0 ~ /^ *-? *run: *[^ ]/) {
+                    out = sprintf("%s/block-%03d.sh", dir, ++k)
+                    line = $0; sub(/^ *-? *run: */, "", line)
+                    print line > out; close(out)
+                    printf "%s\t%s\t%s\t%s\n", out, fname, shmode, stname
+                    next
+                }
+                if ($0 ~ /^ *- *name:/) { stname = $0; sub(/^ *- *name: */, "", stname) }
+            }
+            END { if (inblk) flush() }
+        ' "$wf"
+    done
+)
+wf_bad=''
+wf_n=0
+while IFS=$'\t' read -r blk wf shell_mode wf_step; do
+    [ -n "$blk" ] || continue
+    wf_n=$((wf_n + 1))
+    if [ "$shell_mode" = bash ]; then bash -n "$blk" 2>/dev/null || wf_bad+=" ${wf}「${wf_step}」"
+    else sh -n "$blk" 2>/dev/null || wf_bad+=" ${wf}「${wf_step}」"; fi
+done <<< "$wf_list"
+rm -rf "$wf_dir"
+if [ -z "$wf_bad" ] && [ "$wf_n" -gt 0 ]; then
+    step '工作流 run 脚本语法自测' OK "$wf_n 个 run 块可被 sh 解析（shell: bash 的按 bash）"
+else
+    step '工作流 run 脚本语法自测' FAIL "语法错误：${wf_bad:-未取到任何 run 块}——run 块默认按 sh 检查（容器任务的默认 shell 是 sh -e），需要 bash 的步骤在 run 之前显式写 shell: bash"
+    fail=$((fail + 1))
+fi
+# bootstrap 判定行自测：ldc status 抓「日志里最后一条 [OK|FAIL|PENDING] 行」，带色码的行也要认
+# （终端启动的 bootstrap 曾把带色判定行写进日志，行首锚定对它全部落空——2026-12-19 修复）
+bv_log=$(mktemp)
+{
+    printf '[OK] dotfiles\n'
+    printf '\033[32m[OK] 收敛前行\033[0m\n'
+    printf '\033[33m[PENDING] bootstrap - 1 项待办手工步骤\033[0m\n'
+    echo '  · 桌面域：…… [LDC_TODO=desktop]'
+} > "$bv_log"
+if [ "$(bootstrap_verdict "$bv_log")" = '[PENDING] bootstrap - 1 项待办手工步骤' ]; then
+    step '判定行自测（bootstrap_verdict）' OK '取最后一条状态行 · 色码行可匹配'
+else
+    step '判定行自测（bootstrap_verdict）' FAIL "实得「$(bootstrap_verdict "$bv_log")」"
+    fail=$((fail + 1))
+fi
+rm -f "$bv_log"
+# 仓内函数调用完整性自测：各脚本里处于命令位置的 snake_case 词，必须在 common.sh 或本脚本内有定义。
+# common.sh 是 source 进来的，bash -n 与 shellcheck 都不报未定义函数——2026-12-19 实录：dotfiles_map_entries
+# 退役后 triage 的循环 done 行漏改，交互式分诊会静默空转，而 validate 全绿。
+# 命令位置取行首与 ; & | ( ` ! { 及 if then do else elif while until trap 之后；先抹掉 case 模式前缀（`x86_64)`），
+# 再排除赋值（词后随 = 或 +=）与算术展开 `$(( … ))` 内部。外部命令极少带下划线，误报时加进下方白名单
+undef=''
+undef_allow=' '
+for f in "${sh_files[@]}" "$ROOT/scripts/lib/common.sh"; do
+    defs=$(grep -hoE '^[[:space:]]*[a-z_0-9]+\(\)' "$ROOT/scripts/lib/common.sh" "$f" | sed 's/[[:space:]]//g; s/[()]//g' | sort -u)
+    for w in $(sed -E 's/^([[:space:]]*)[^ "()|]+(\|[^ "()|]+)*\)[[:space:]]*/\1/' "$f" \
+              | grep -vE '^[[:space:]]*#' \
+              | grep -oE '(\(\(|^|[;&|(`!]|if |then |do |else |elif |while |until |trap |\{ )[[:space:]]*[a-z_][a-z0-9]*(_[a-z0-9]+)+.?' \
+              | grep -vE '^(\(\(|.*[=+])' | grep -oE '[a-z_][a-z0-9]*(_[a-z0-9]+)+' | sort -u); do
+        case "$undef_allow" in *" $w "*) continue ;; esac
+        printf '%s\n' "$defs" | grep -qx "$w" || undef+=" ${f#"$ROOT"/}:$w"
+    done
+done
+if [ -z "$undef" ]; then
+    step '仓内函数调用自测（命令位置的函数均有定义）' OK
+else
+    step '仓内函数调用自测（命令位置的函数均有定义）' FAIL "未定义：$undef"
     fail=$((fail + 1))
 fi
 # ldc 错命令建议（集成）：建议逻辑在仓库定位之前，无需 ~/.ldc 指针
@@ -257,6 +366,19 @@ else
     step 'CLI 建议自测（ldc 错命令）' FAIL '建议或退出码不符预期'
     fail=$((fail + 1))
 fi
+# CLI 帮助总览自测：LDC_COMMANDS 的每个子命令都必须出现在 `ldc help` 总览里
+# （exit 子命令曾漏列——新增子命令时总览与命令表一起改）
+help_missing=''
+help_cmds=$(sed -n "s/^LDC_COMMANDS='\(.*\)'$/\1/p" "$ROOT/ldc")
+for c in $help_cmds; do
+    bash "$ROOT/ldc" help | grep -qE "(^|[^a-z-])ldc $c( |\$)" || help_missing+=" $c"
+done
+if [ -z "$help_missing" ]; then
+    step 'CLI 帮助自测（ldc 总览列全子命令）' OK
+else
+    step 'CLI 帮助自测（ldc 总览列全子命令）' FAIL "总览缺：$help_missing"
+    fail=$((fail + 1))
+fi
 # CLI parity 契约自测（cli-ux-batch 工单06）：实现命令表 == docs/cli-parity.md 契约注释行——
 # 双仓同源契约由 guard 周检文件一致性，本断言把「改实现忘改契约」提前到提交时
 impl_cmds=$(sed -n "s/^LDC_COMMANDS='\(.*\)'$/\1/p" "$ROOT/ldc")
@@ -266,6 +388,13 @@ if [ -n "$impl_cmds" ] && [ "$impl_cmds" = "$contract_cmds" ]; then
 else
     step 'CLI parity 契约自测（ldc 命令表）' FAIL "实现「$impl_cmds」≠ 契约「$contract_cmds」——改实现须同批改 docs/cli-parity.md（主作者位 LDC，双仓同源拷贝）"
     fail=$((fail + 1))
+fi
+}
+
+if [ "$PREFLIGHT" -eq 1 ]; then
+    step '关键机制自测' SKIP '--preflight：离线单测归 pre-commit / CI（ADR-0027）'
+else
+    self_tests
 fi
 
 phase 'Validate 汇总'

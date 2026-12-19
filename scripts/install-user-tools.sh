@@ -4,8 +4,10 @@
 #   / starship / lazygit（钉 configs/lazygit-version）
 #   / JetBrainsMono NF 字体（钉 configs/nerd-fonts-version；仅桌面栈机器装，ADR-0008）
 # 四件 tar.gz 钉子安装共用 common.sh 的 pinned_tarball_install（下载→sha256→解压→install
-# 同构面的单一来源；各工具资产命名例外注释保留在调用点）
+# 同构面的单一来源；各工具资产命名例外注释保留在调用点；工具表见 common.sh user_tools）
 # nvm 共存政策（ADR-0003）：不卸 nvm、不碰其块——它是机器自留地；本机 node 归属以 .bashrc.local 后加载胜出
+# fzf 键位/补全的 source 行直接写在 bashrc 模板里（带存在性守卫）——本脚本不再生成 env.sh 事实文件
+# （该机制随 vp 退役失去前提，ADR-0026）
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/common.sh
@@ -37,7 +39,7 @@ fi
 phase 'user 工具 · vp 退役迁移（ADR-0016 一次性豁免）'
 # 「只装不删」红线的显式例外：vp→mise 属迁移冲突——vp env on 的 shims 不撤会与 mise PATH 打架，
 # 非自留地（自留地不碰不变）。官方未提供卸载命令（安装器无 uninstall 面、CLI 无 self 子命令），
-# 按安装器写入面反向清除：安装目录 + ~/.profile 标记行（env.sh 事实文件由本脚本末段重写、自然去 vp）。
+# 按安装器写入面反向清除：安装目录 + ~/.profile 标记行。
 vp_cleaned=0
 for d in "$HOME/.vite-plus" "$HOME/.local/share/vite-plus" "$HOME/.cache/vite-plus"; do
     [ -e "$d" ] && { rm -rf "$d"; vp_cleaned=1; }
@@ -163,25 +165,6 @@ else
         step 'fc-cache' INFO 'fc-cache 暂不可用（root 阶段后补）——字体已就位，任一会话 fc-cache -f 即生效'
     fi
 fi
-
-phase 'user 工具 · 机器事实文件 env.sh（ADR-0015）'
-# bashrc 模板只 source 这一个文件：fzf 键位示例路径在安装期探测落盘——mise/uv 布局固定，
-# 直接在 bashrc 模板声明（与 uv 同款），不走 env.sh。每次收敛重写（事实随工具升级而变）。
-env_file="$HOME/.config/ldc/env.sh"
-fzf_kb=/usr/share/doc/fzf/examples/key-bindings.bash
-fzf_cm=/usr/share/doc/fzf/examples/completion.bash
-mkdir -p "$HOME/.config/ldc"
-{
-    echo '# ~/.config/ldc/env.sh — 工具布局事实（install-user-tools 每次收敛重写；ADR-0015）'
-    echo '# bashrc 模板统一 source 本文件；机器私有偏好放 ~/.bashrc.local（后加载可覆盖）。'
-    if [ -f "$fzf_kb" ] || [ -f "$fzf_cm" ]; then
-        echo ''
-        echo '# fzf 键位绑定与补全（发行版包示例路径，存在才 source）'
-        if [ -f "$fzf_kb" ]; then printf '[ -f %s ] && . %s\n' "$fzf_kb" "$fzf_kb"; fi
-        if [ -f "$fzf_cm" ]; then printf '[ -f %s ] && . %s\n' "$fzf_cm" "$fzf_cm"; fi
-    fi
-} > "$env_file"
-step 'env.sh' OK "$env_file（fzf 布局事实已落盘）"
 
 phase 'user 工具 · 汇总'
 if [ "$fail" -eq 0 ]; then

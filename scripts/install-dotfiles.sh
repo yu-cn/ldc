@@ -150,12 +150,12 @@ if [ ! -e "$HOME/.bashrc.local" ]; then
 fi
 
 phase 'dotfiles · 落点渲染（映射单一来源 dotfiles_map，ADR-0015）'
-while IFS='|' read -r name tmpl target _gate mode; do
+while IFS='|' read -r name tmpl target mode; do
     case $mode in
         render) render "$ROOT/$tmpl" "$HOME/$target" "$name" ;;
         link)   link "$ROOT/$tmpl" "$HOME/$target" ;;
     esac
-done < <(dotfiles_map_entries)
+done < <(dotfiles_map)
 
 phase 'dotfiles · 机器数据文件（gitidentity 占位 / gitconfig.local）'
 if [ ! -e "$HOME/.gitidentity" ]; then

@@ -57,9 +57,9 @@ fi
 
 phase 'root · 包清单核销（base-linux + cli-tools）'
 # 缺失件由 pkg_install 合并为单次 apt 事务（红线 11：用 apt 自带的事务与依赖解析）；
-# 逐包 [OK]/[SKIP] 口径不变，返回值=失败件数
-mapfile -t core_pkgs < <(pkg_list base-linux.pkg && pkg_list cli-tools.pkg)
-pkg_install "${core_pkgs[@]}"
+# 逐包 [OK]/[SKIP] 口径不变，返回值=失败件数。清单来自 common.sh core_pkgs（断言/预演/退出面同读）
+mapfile -t pkgs < <(core_pkgs)
+pkg_install "${pkgs[@]}"
 rc=$?
 [ "$rc" -gt 0 ] && fail=$((fail + rc))
 
@@ -84,9 +84,10 @@ if [ $# -gt 0 ]; then
 fi
 
 phase 'root · Debian 命名兼容链接（fd/bat）'
-# Debian 系 fd-find/bat 的二进制名是 fdfind/batcat——不补链接则模板别名断链
-compat_link fdfind fd || fail=$((fail + 1))
-compat_link batcat bat || fail=$((fail + 1))
+# Debian 系 fd-find/bat 的二进制名是 fdfind/batcat——不补链接则模板别名断链。链接对来自 common.sh compat_links
+while IFS='|' read -r src name _pkg; do
+    compat_link "$src" "$name" || fail=$((fail + 1))
+done < <(compat_links)
 
 phase 'root · gh（apt 官方源）'
 if have gh; then
@@ -177,11 +178,12 @@ else
     # shellcheck disable=SC1091
     . /etc/os-release
     arch=$(dpkg --print-architecture)
+    read -r -a docker_pkgs <<<"$DOCKER_PKGS"   # 词表转数组：逐包名作独立参数传 apt
     if add_vendor_repo docker.gpg "https://download.docker.com/linux/${ID}/gpg" docker.list \
         "deb [arch=$arch signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/${ID} ${VERSION_CODENAME} stable" \
         '' 'download\.docker\.com/linux/(ubuntu|debian)' \
        && apt-get update -qq \
-       && apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin >/dev/null; then
+       && apt-get install -y -qq "${docker_pkgs[@]}" >/dev/null; then
         step docker OK '官方 apt 源安装（docker-ce + buildx / compose 插件）'
     else
         step docker FAIL '官方源配置/安装失败（ADR-0019——codename 是否被 docker 源支持查 docs.docker.com）'

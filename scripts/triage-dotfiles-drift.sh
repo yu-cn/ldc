@@ -3,7 +3,7 @@
 # triage-dotfiles-drift.sh — dotfiles 落点漂移分流（交互式；ADR-0015 渲染模型）
 # 漂移 = 落点渲染物 ≠ 仓库模板（机器侧工具直改落点：gh auth setup-git 等，仓库不受污染）。
 # 逐文件给出处置入口（ADR-0003 判据：每台机器都该有的进模板，机器噪声还原）：
-#   吸收(a) = 落点内容回写模板并显式路径暂存（稍后 commit；「禁 git add -A」红线不变）
+#   吸收(a) = 落点内容回写模板并显式路径暂存（稍后 commit 用显式路径——别 git add -A 卷入无关改动）
 #   还原(r) = 丢弃机器改动，自模板重渲染
 #   跳过(d) = 留待下次
 set -uo pipefail
@@ -12,9 +12,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/lib/common.sh"
 
 drift_n=0
-while IFS='|' read -r name tmpl target _gate mode; do
+while IFS='|' read -r name tmpl target mode; do
     [ "$(dotfiles_entry_state "$ROOT/$tmpl" "$HOME/$target" "$mode")" = drift ] && drift_n=$((drift_n + 1))
-done < <(dotfiles_map_entries)
+done < <(dotfiles_map)
 
 if [ "$drift_n" -eq 0 ]; then
     step 'dotfiles 漂移' OK '全部落点与模板一致'
@@ -27,7 +27,7 @@ if [ ! -t 0 ]; then
     exit 1
 fi
 
-while IFS='|' read -r name tmpl target _gate mode; do
+while IFS='|' read -r name tmpl target mode; do
     src="$ROOT/$tmpl"
     dst="$HOME/$target"
     [ "$(dotfiles_entry_state "$src" "$dst" "$mode")" = drift ] || continue
@@ -57,7 +57,7 @@ while IFS='|' read -r name tmpl target _gate mode; do
             if cp "$dst" "$src"; then
                 if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 \
                    && git -C "$ROOT" add -- "$tmpl"; then
-                    step "$name" CHANGED '已回写模板并显式暂存（吸收）——commit 用显式路径，勿 git add -A'
+                    step "$name" CHANGED '已回写模板并显式暂存（吸收）——commit 用显式路径，勿 git add -A 卷入无关改动'
                 else
                     step "$name" CHANGED '已回写模板（吸收）——仓库未 git init，未暂存'
                 fi
@@ -82,4 +82,4 @@ while IFS='|' read -r name tmpl target _gate mode; do
             ;;
         *) step "$name" INFO '跳过（留待下次）' ;;
     esac
-done < <(dotfiles_map_entries)
+done < <(dotfiles_map)

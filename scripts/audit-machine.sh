@@ -11,8 +11,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/lib/common.sh"
 
 # 特殊安装面：apt 装但不走 .pkg 清单的声明项（install-packages.sh 专项段：gh 官方源、Docker 官方源 ADR-0019）
-# ——它们有 verify 断言管，不算「自装未声明」
-special='gh docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin'
+# ——它们有 verify 断言管，不算「自装未声明」；Docker 包名清单来自 common.sh DOCKER_PKGS（与安装面同列）
+read -r -a special <<<"gh $DOCKER_PKGS"
 
 declared=$(mktemp); prio=$(mktemp); cand=$(mktemp); raw=$(mktemp)
 trap 'rm -f "$declared" "$prio" "$cand" "$raw"' EXIT
@@ -30,7 +30,7 @@ dpkg-query -W -f='${Package}\t${Priority}\n' 2>/dev/null | sort > "$prio"
 phase 'audit · 自装未声明（清单准入候选）'
 comm -23 \
     <(apt-mark showmanual 2>/dev/null | sort -u) \
-    <({ awk '{print $1}' "$declared"; for p in $special; do printf '%s\n' "$p"; done; } | sort -u) > "$raw"
+    <({ awk '{print $1}' "$declared"; for p in "${special[@]}"; do printf '%s\n' "$p"; done; } | sort -u) > "$raw"
 while IFS= read -r pkg; do
     [ -n "$pkg" ] || continue
     p=$(awk -F'\t' -v k="$pkg" '$1==k {print $2; exit}' "$prio")

@@ -2,9 +2,9 @@
 # get.sh — 远程一键引导（运行时仓库尚不存在，故不依赖本仓库任何脚本；对齐 WDC scripts/get.ps1）
 # 用法（新机器一条命令）：
 #   curl -fsSL https://raw.githubusercontent.com/yu-cn/ldc/main/scripts/get.sh | bash            # 跟 main
-#   curl -fsSL https://raw.githubusercontent.com/yu-cn/ldc/main/scripts/get.sh | bash -s -- v0.4.0  # 钉 tag（fresh clone 与复用路径均 checkout）
+#   curl -fsSL https://raw.githubusercontent.com/yu-cn/ldc/main/scripts/get.sh | bash -s -- <tag> # 钉 tag（fresh clone 与复用路径均 checkout）
 # 环境变量（钉 tag 与位置参数同义；仓库覆盖供 fork 用户——对齐 WDC get.ps1 的 env 口径）：
-#   LDC_TAG=v0.4.0    钉 tag（fresh clone 后 checkout；复用路径显式传 tag 即升级重钉——同 tag 重跑 no-op 幂等）
+#   LDC_TAG=<tag>    钉 tag（fresh clone 后 checkout；复用路径显式传 tag 即升级重钉——同 tag 重跑 no-op 幂等）
 #   LDC_REPO=https://github.com/<你>/ldc.git    fork 用户引导自己的仓库，不必走手动 clone 路径
 # 信任模型：curl | bash 属直接执行网络代码——介意可先 curl 单看本文件再管（审阅后手动路径见 README）
 # 职责：缺 git/curl 则 apt 安装（sudo；需密码就地询问）→ 定位或 clone 仓库 → bash bootstrap.sh

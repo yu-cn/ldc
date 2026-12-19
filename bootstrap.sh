@@ -1,22 +1,34 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2088  # 标签文案中的 ~/ 是显示约定不参与展开；真实路径展开一律用 $HOME
 # bootstrap.sh — LDC 开发环境唯一入口（GLOSSARY: bootstrap）
-# 阶段：预检 → 无副作用校验 → root 阶段(或交接) → user 工具 → 桌面 → dotfiles(渲染拷贝) → 汇总
-# 退出码：0 = 全部就绪；1 = 有 FAIL；2 = 有待办手工步骤（root 交接 / 身份未填 / 桌面待登录重跑）；
+# 阶段：预检 → 声明预检 → root 阶段(或交接) → user 工具 → 桌面 → dotfiles(渲染拷贝) → 汇总
+# 退出码：0 = 全部就绪；1 = 有 FAIL；2 = 有待办手工步骤（root 交接 / 身份未填 / 桌面机器待登录重跑）；
 #         exit 2 的待办明细行尾带 [LDC_TODO=tag] 机器标记——委托方 WDC 解析用（GLOSSARY「LDC_TODO」，
 #         ADR-0007 委托契约：标记字面量变更须与 WDC scripts/wsl/setup-ubuntu.sh 同日双改）
-# 环境：LDC_SKIP_DOCKER=1 跳过 docker 域（CI 冒烟）；全程日志 tee 到 logs/bootstrap-<时间戳>.log
+# 环境：LDC_SMOKE=1 容器冒烟降级（身份占位不计待办）；全程日志 tee 到 logs/bootstrap-<时间戳>.log
+# 不适用 ≠ 待办：非桌面机器（WSL/headless/容器）的桌面域是形态级不适用，不产生待办（ADR-0025）
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# common.sh 在 source 时刻按「stdout 是否终端」决定是否着色；本脚本的输出恒经管道 tee 落盘，
+# source 时把 stdout 暂指 /dev/null 让判定为否——否则管道内的 step 行带色码进日志，
+# ldc status 抓判定行的行首匹配对它落空（2026-12-19 修复）
 # shellcheck source=scripts/lib/common.sh
-. "$ROOT/scripts/lib/common.sh"
+. "$ROOT/scripts/lib/common.sh" >/dev/null
 
 main() {
-    local pending=0 fails=0 handoff="" desktop_pending=0
-    # LDC_SMOKE=1（容器冒烟，ADR-0004）：待办语义不适用——容器永无桌面会话、身份刻意占位，
-    # 故 SKIP/占位记 INFO 不计待办，bootstrap 可退 0 让 CI 继续跑 verify
+    local pending=0 fails=0 handoff="" desktop_pending=0 rc=0
+    # LDC_SMOKE=1（容器冒烟，ADR-0004）：身份待办语义不适用——容器刻意保持占位，
+    # 故占位记 INFO 不计待办，bootstrap 可退 0 让 CI 继续跑 verify
     local smoke=0
     [ "${LDC_SMOKE:-0}" = "1" ] && smoke=1
+
+    # 以 sudo 启动的守护（ADR-0004）：EUID=0 且 SUDO_USER 在位 = 「sudo bash bootstrap.sh」——
+    # sudo 已把 HOME 重置为 /root，user 阶段会把工具与 dotfiles 装进 /root，真实用户的家目录分毫未动。
+    # 容器 root 与 root 直登（无 SUDO_USER）是合法形态，不在此列
+    if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
+        step '启动方式' FAIL '以 sudo 启动——user 阶段会装进 /root。请以普通用户运行：bash bootstrap.sh（root 阶段由它交接或经免密 sudo 自动执行）'
+        return 1
+    fi
 
     # 运行锁（GLOSSARY「运行锁」；ADR-0013，wdc 0ad0788 同思想）：flock 抢占式，防两个收敛
     # 会话并发踩 apt/下载事务。内核语义兜底崩溃释放；只读入口（status/verify/plan/triage）不取锁
@@ -59,9 +71,11 @@ main() {
     fi
     step 'bash ≥ 4' OK "${BASH_VERSION%(*}"
 
-    phase '2/7 · 无副作用校验'
-    if ! bash "$ROOT/validate.sh"; then
-        step '校验' FAIL 'validate.sh 未通过——修复后重跑'
+    # 声明预检只验「这台机器上的声明是否可读」（语法 + 清单格式）；shellcheck 与机制自测守的是
+    # 「开发者改坏了仓库」，归 pre-commit / CI——用户机器上的 shellcheck 版本分歧不该挡住收敛（ADR-0027）
+    phase '2/7 · 声明预检（语法 + 清单格式）'
+    if ! bash "$ROOT/validate.sh" --preflight; then
+        step '声明预检' FAIL '未通过——修复后重跑'
         return 1
     fi
 
@@ -69,7 +83,7 @@ main() {
     case "$(sudo_probe)" in
         root)
             # 容器/已提权上下文：直接内联执行（CI fresh-container 冒烟路径）
-            run_stage 'root 阶段（内联）' "$ROOT/scripts/install-packages.sh" || fails=$((fails + 1))
+            run_stage 'root 阶段' "$ROOT/scripts/install-packages.sh" || fails=$((fails + 1))
             ;;
         nopasswd)
             step 'sudo 形态' INFO '免密 sudo——自动执行 root 阶段'
@@ -77,34 +91,30 @@ main() {
                 || fails=$((fails + 1))
             ;;
         interactive)
-            # 需密码形态先核销：交接命令已手动跑过（包清单完整）则视为完成，不再重复打扰
+            # 需密码形态先核销：交接命令已手动跑过（root 阶段写入面逐项在位）则视为完成，不再重复打扰
             if root_stage_complete; then
-                step 'root 阶段' OK '已核销（包清单完整——交接命令此前已执行）'
+                step 'root 阶段' OK '已核销（写入面逐项在位——交接命令此前已执行）'
             else
                 handoff=$(root_handoff_cmd)
                 step 'root 阶段' PENDING 'sudo 需密码（无法交互输入）——见末尾交接命令'
                 pending=$((pending + 1))
-            fi
-            ;;
+            fi ;;
         none)
             step 'root 阶段' FAIL '无 sudo 且非 root——无法执行 root 阶段'
             fails=$((fails + 1))
-            ;;
+        ;;
     esac
 
     phase '4/7 · user 工具（uv / mise / starship / lazygit / 字体）'
     run_stage 'user 工具' "$ROOT/scripts/install-user-tools.sh" || fails=$((fails + 1))
 
     phase '5/7 · 桌面域（gsettings）'
-    rc=0
     bash "$ROOT/scripts/apply-desktop.sh" || rc=$?
     case $rc in
         0) : ;;
-        2) if [ "$smoke" -eq 1 ]; then
-                step '桌面域' SKIP '无会话（SMOKE 容器形态，不记待办）'
-            else
-                desktop_pending=1; pending=$((pending + 1))   # 无会话 SKIP——待办：登录桌面后重跑
-            fi ;;
+        2) if desktop_stack_present; then
+                desktop_pending=1; pending=$((pending + 1))   # 桌面机器无图形会话——活待办：登录桌面后重跑
+            fi ;;                                           # 非桌面机器：形态级不适用，脚本已印 SKIP（ADR-0025）
         *) step '桌面域' FAIL "退出码 $rc"; fails=$((fails + 1)) ;;
     esac
 
@@ -122,18 +132,12 @@ main() {
         pending=$((pending + 1))
     fi
 
-    # 判定行：step 输出的 [OK|FAIL|PENDING] bootstrap 行即 ldc status 的抓取目标
+    # 判定行：step 输出的 [OK|FAIL|PENDING] bootstrap 行即 ldc status 的抓取目标（保持为最后一条 [状态] 行）
     if [ "$fails" -gt 0 ]; then
         step 'bootstrap' FAIL "$fails 项失败——见上方各阶段明细（重跑幂等）"
         return 1
     fi
     if [ "$pending" -gt 0 ]; then
-        # 形态级终态记账（ADR-0021）：待办集合恰为 {形态级桌面 SKIP}（非桌面机器——WSL/headless/
-        # 容器，登录桌面重跑永不适用；与委托方 WDC setup-ubuntu.sh 的严格容忍分支同款语义）——
-        # 机器已达其形态的终态，记收敛账本。exit 2 与 [LDC_TODO=desktop] 标记照常输出（契约零变化）
-        if [ -z "$handoff" ] && [ "$desktop_pending" -eq 1 ] && ! desktop_stack_present && git_identity_ok; then
-            converged_ledger_record '形态级终态（待办仅桌面域 N/A）；ldc sync 快速路径依据'
-        fi
         step 'bootstrap' PENDING "$pending 项待办手工步骤（见下）"
         echo
         if [ -n "$handoff" ]; then
@@ -150,9 +154,6 @@ main() {
         git_identity_ok || echo '  · git 身份：编辑 ~/.gitidentity 填本机 name/email（填后 git 才能提交） [LDC_TODO=git-identity]'
         return 2
     fi
-    # 收敛账本（ADR-0021）：全量成功尾部记账（置于判定行之前——bootstrap OK 保持日志最后一条
-    # [状态] 行，ldc status 的「最近 bootstrap 判定行」抓取口径不变）
-    converged_ledger_record 'ldc sync 快速路径依据'
     step 'bootstrap' OK '全部阶段完成——机器与声明一致'
     return 0
 }

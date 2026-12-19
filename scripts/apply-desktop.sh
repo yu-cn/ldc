@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # apply-desktop.sh — GNOME 桌面域（ADR-0005：按需启用）：按 configs/desktop.gsettings 逐条应用
 # 无图形会话（SSH / 无桌面机器）时优雅 SKIP 并提示重跑时机
-# 退出码：0 = 已应用或全部一致；2 = 无会话 SKIP（bootstrap 记为待办）；1 = 有失败
+# 退出码：0 = 已应用或全部一致；2 = 不适用（非桌面机器，或桌面机器无图形会话）——bootstrap 只对后者记待办
+#        （非桌面机器的桌面域是形态级不适用，ADR-0025）；1 = 有失败
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/common.sh

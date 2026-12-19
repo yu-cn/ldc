@@ -32,9 +32,9 @@ command -v uv >/dev/null 2>&1 && eval "$(uv generate-shell-completion bash)"
 command -v uvx >/dev/null 2>&1 && eval "$(uvx --generate-shell-completion bash)"
 # mise（Node 等语言工具链；shims 供非交互 shell 解析默认版，activate 供交互按目录切换——ADR-0016）
 command -v mise >/dev/null 2>&1 && eval "$(mise activate bash)"
-# 工具布局事实（fzf 键位等，ADR-0015）：install-user-tools 安装期探测写入 ~/.config/ldc/env.sh——
-# 上游换布局只改安装器，本模板不再追路径；机器私有偏好放 ~/.bashrc.local（末尾加载可覆盖）
-[ -f "$HOME/.config/ldc/env.sh" ] && . "$HOME/.config/ldc/env.sh"
+# fzf 键位绑定与补全（发行版包示例路径，存在才 source——与本文件其余 source 行同款守卫）
+[ -f /usr/share/doc/fzf/examples/key-bindings.bash ] && . /usr/share/doc/fzf/examples/key-bindings.bash
+[ -f /usr/share/doc/fzf/examples/completion.bash ] && . /usr/share/doc/fzf/examples/completion.bash
 
 ## ---------- 现代工具别名 ----------
 if command -v eza >/dev/null 2>&1; then
@@ -80,7 +80,7 @@ alias ...='cd ../..'
 alias reload='source ~/.bashrc && echo "bashrc 已重载"'
 
 ## ---------- fzf（Ctrl-R 搜历史 / Ctrl-T 搜文件 / Alt-C 跳目录） ----------
-# 键位绑定与补全由 env.sh 接线（ADR-0015 事实外置）；这里只管搜索源与观感
+# 键位绑定与补全已在上方「PATH 与工具链」段接线；这里只管搜索源与观感
 if command -v fzf >/dev/null 2>&1; then
     # 用 fd 替代默认 find，更快且自动忽略 .git / node_modules
     if command -v fd >/dev/null 2>&1; then
