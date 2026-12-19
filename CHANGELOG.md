@@ -9,6 +9,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-19
+
 ### Added
 - bootstrap 拒绝以 sudo 启动（[ADR-0004](docs/adr/0004-root-user-two-phase-and-sudo-handoff.md) 补记）：`sudo bash bootstrap.sh` 此前会把 user 阶段的工具与 dotfiles 装进 `/root`（HOME 被 sudo 重置），真实用户分毫未动且无任何提示；现在 EUID=0 且 `SUDO_USER` 在位即拒绝（exit 1 + 判定行），容器 root 与 root 直登不受影响
 - `validate.sh --preflight` 模式（[ADR-0027](docs/adr/0027-bootstrap-preflight-declarations-only.md)）：bootstrap 第 2 阶段改称「声明预检」，只跑脚本语法与清单格式检查；shellcheck 与机制自测仍由 pre-commit 与 CI 全量执行。效果：无操作收敛的 bootstrap 日志约减四分之一（本机 139 → 106 行），用户机器上的 shellcheck 版本分歧不再可能挡住收敛（`2e6fd69` 实录过的事故类）
@@ -201,7 +203,8 @@
 ### Added
 - 首个发布锚点：bootstrap 七阶段收敛（预检 → 校验 → root 交接 → user 工具 → 桌面 → dotfiles → 汇总）、verify 机器断言、`ldc` CLI、dotfiles 机器自留地（ADR-0003）、双架构一等公民（ADR-0006）
 
-[Unreleased]: https://github.com/yu-cn/ldc/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/yu-cn/ldc/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/yu-cn/ldc/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/yu-cn/ldc/compare/v0.14.0...v1.0.0
 [0.14.0]: https://github.com/yu-cn/ldc/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/yu-cn/ldc/compare/v0.12.0...v0.13.0
