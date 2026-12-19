@@ -1,5 +1,7 @@
 # Spec：2026-12-19 接手成本评估落地批
 
+Status: **已发布**——v1.1.0 tag/release 落章 2026-12-19（独立编号：本批无委托契约联动，dev-standard §5「各发各的」；WDC 现 v1.2.0）
+
 ## 背景
 
 主人要求对全仓做一次考古式评估（Git 历史、架构演变、哪些是历史遗留、新工程师接手的认知成本），并批准按评估建议尽量落地。评估的要点：
@@ -46,3 +48,11 @@
 - `docs/cli-parity.md`（sync 行与 exit 行）与 `docs/changelog-standard.md`（「机器对等」词条出处）为本仓主作者位，改动须同步 WDC 拷贝——dev-standard-guard 周检逐字比对，不同步即红。**已闭环**（2026-12-19）：wdc 32adad6 字节级同步（动 WDC 前经 API 核对其 main 末端与既有拷贝——拷贝等于本仓改动前的版本，差异只来自本批）；双仓 dev-standard-guard 绿（LDC run 50460854234、wdc run 50460861658），wdc validate run 50460838998 绿。
 - WDC `setup-ubuntu.sh` 的「exit 2 且待办恰为 {desktop} 才容忍」分支自 ADR-0025 起不可达（无害）；其清理与叙事同步归 WDC 侧。
 - WDC 的 converged.json 快速路径属其辖区实现，去留归 WDC 自决（ADR-0026 统筹节）；`wdc exit` 的 pre-install 快照与 LDC 的 apt 记账是同构语义（ADR-0028 统筹节）。
+
+## 发布（2026-12-19）
+
+主人指令「发版收尾」→ 升级指引补 1.1.0 行为差异 f967023 → CHANGELOG 收节 af985cf（Unreleased 33 条摘录为版本节，重立空 Unreleased，compare 链续 1.1.0...HEAD）→ 注解 tag v1.1.0（2add93d → af985cf）→ [release v1.1.0](https://github.com/yu-cn/ldc/releases/tag/v1.1.0)（latest）。
+
+- **版本号口径**：1.0.0 起 SemVer 完整生效，本批有 Added、无 Breaking，走 MINOR；独立编号、不对齐 WDC——dev-standard §5「同号同日仅限联动变更」，本批主体是本仓自己的 ADR 与重构。
+- **发版门槛**：fresh-container [run 50462098908](https://github.com/yu-cn/ldc/actions/runs/50462098908) @ 68f1303 五 job 全绿（发布时点的 HEAD；其后的收节提交只动文档）；本机 `ldc sync` 实跑存量机升级路径 rc=0、verify 全量全绿；文档终查零陈旧引用；收节提交上 validate [run 50462805165](https://github.com/yu-cn/ldc/actions/runs/50462805165) 与 dev-standard-guard [run 50462886100](https://github.com/yu-cn/ldc/actions/runs/50462886100) 绿。
+- **与 v1.0.0 收节的一处差异**：v1.0.0 收节提交 8b810cb 只把 `## [Unreleased]` 改名为版本节，没有重立空 Unreleased（changelog-standard §2 要求重立；节头到下一条目 85ac5ea 才补回）。本批按规范收节。
