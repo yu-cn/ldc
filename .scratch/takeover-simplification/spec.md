@@ -1,0 +1,47 @@
+# Spec：2026-12-19 接手成本评估落地批
+
+## 背景
+
+主人要求对全仓做一次考古式评估（Git 历史、架构演变、哪些是历史遗留、新工程师接手的认知成本），并批准按评估建议尽量落地。评估的要点：
+
+- 仓库没有 PR：主干开发、agent 会话直推，136 个提交里 73 个是 docs；骨架（configs / scripts / dotfiles）自首日未变。
+- 死代码接近零，遗留是语义性的：三件机制的立论前提被后续决策撤走却原样留下（收敛账本快速路径、`env.sh` 事实文件、status 的参考资源提醒）；`exit 2` 在非桌面机器上一码三义。
+- 同一份安装知识被手工编码进 4–6 个脚本（安装 / 断言 / 预演 / 退出 / 完成度），没有任何机制保证一致；plan 从不在 CI 执行，漂移过两次。
+- 终端启动 bootstrap 时判定行带色码入日志，`ldc status` 抓取落空（CI 与 agent 会话是非 tty，从未暴露）。
+
+## 范围（本批已落地）
+
+| 项 | 落点 | ADR |
+|---|---|---|
+| 非桌面机器的桌面域是不适用、不是待办 | `bootstrap.sh`；`[LDC_TODO=desktop]` 产生面收窄到真桌面机器 | [0025](../../docs/adr/0025-desktop-domain-na-on-non-desktop.md) |
+| 收敛账本与 `ldc sync` 快速路径退役（`--full` 保留为空操作） | `common.sh` / `ldc` / `bootstrap.sh` | [0026](../../docs/adr/0026-retire-posture-reversed-mechanisms.md) |
+| `env.sh` 事实文件退役（fzf 两行直接写进 bashrc 模板） | `install-user-tools.sh` / `verify` / `exit` / `validate` / bashrc 模板 | 0026 |
+| `ldc status` 的参考资源 30 天提醒退役（`upstream_check` 键暂留恒 null） | `ldc` | 0026 |
+| bootstrap 预检只验声明（`validate.sh --preflight`） | `validate.sh` / `bootstrap.sh` | [0027](../../docs/adr/0027-bootstrap-preflight-declarations-only.md) |
+| 声明表化：五张表 + `root_stage_report` 单一判定源 | `common.sh` 与全部阶段脚本 / verify / plan / exit / audit | —（内部重构） |
+| bootstrap 拒绝以 sudo 启动；root 阶段完成度与安装面逐项镜像 | `bootstrap.sh` / `common.sh` | [0004 补记](../../docs/adr/0004-root-user-two-phase-and-sudo-handoff.md) |
+| 判定行色码入日志的修复；`ldc help` 补 exit、verify 六组；plan 补默认 shell | `bootstrap.sh` / `ldc` / `plan-machine.sh` | — |
+| `dotfiles_map` 去生效门列；CI 去冗余 `LDC_SKIP_DOCKER`，只读面冒烟补 plan / status / audit / triage（含漂移路径），补 sudo 守护腿 | `common.sh` / `fresh-container.yml` | — |
+| 文档订正：ADR 误引与断链、六份标题归一、GLOSSARY 补六个词条、AGENTS 坑1 压缩、triage「红线」措辞 | 各文档 | — |
+
+## 已评估、本批不做
+
+- **`configs/desktop.gsettings` 改名 `gnome.gsettings`**：1.0.0 起 SemVer 完整生效，清单文件改名对 fork 维护者属破坏性变更，收益（与 `desktop-apps.pkg` 区分）不抵——改以 GLOSSARY 与 `common.sh` 注释说明两域的对应关系。
+- **`suggest_cmd` 的莱文斯坦距离**：cli-parity 契约「唯一前缀命中优先，再看编辑距离 ≤2」绑定的双仓 UX 约定，单侧删除即破坏 parity；留着。
+- **存量机的一次性清理**（删旧的 `env.sh` / `converged`）：都是无害孤儿文件，不值得为它们加一段迁移代码；undo 表注明可手删。
+- **`ldc exit` 的卸载面**：行为风险，另开工单 01。
+- **LDC 缩写的展开**：全仓与 WDC 均从未展开过，不臆造；待主人给定后补进 README 与 GLOSSARY。
+- **README 首屏演示重录**（发布前待办）：`docs/demo.cast` 仍是改造前的输出——`ldc status` 含已退役的「参考资源检查」行，exit 预演含 `env.sh` 与 T2 代号。README 称它为「真实命令输出脱敏生成」，发布前须按「文档」一节的配方（asciinema 录制 → agg 转 GIF）重录；落地批的本机没有这两个工具，且脱敏要人工过目。
+
+## 验证锚点
+
+- 本机（WSL，Ubuntu 26.04）：`validate.sh` 全量全绿（含四个新自测：声明表完整性、bootstrap 判定行解析、仓内函数调用完整性、`ldc help` 总览列全命令表——后者的反向对照：注入「调用已删函数 / 拼错函数名 / common.sh 定义被改名 / trap 引用未定义函数」五例，自测逐一点名）；`validate.sh --preflight` 41 行（全量 65 行）；`ldc verify --quick` 全绿；伪终端实跑 `bootstrap.sh` 退 0（此前退 2）、日志 0 条色码行（139 → 106 行）、bashrc 走纯模板更新路径无新 `.bak`；二遍零 CHANGED；`ldc sync --full` 一路走到 verify 全绿。
+- 本地容器（ubuntu:24.04，root 内联路径，照 fresh-container smoke 腿；只读面冒烟与 sudo 守护两步不手抄——从工作流 YAML 取出步骤脚本原文，按 GitHub 的 `bash -e -o pipefail` 口径执行）：bootstrap 退 0 且 docker 域无 `LDC_SKIP_DOCKER` 自跳；verify 退 0；plan 零「将变更」；`ldc status --json` 合法；audit 跑完两方向且 gh 不在「自装未声明」候选；triage 零漂移退 0，制造一处漂移后经伪终端迭代到漂移项（`.bashrc` 还原后与模板逐字节一致）；sudo 守卫步骤退 0 并印原因；`ldc exit --yes` 按工具表卸五件二进制、还原 `.bak`；重装时四个钉子真实下载通过 sha256；二遍零 CHANGED。
+- 容器内另跑 `validate.sh` 全量，对的是旧版工具链（grep 3.11 / sed 4.9 / shellcheck 0.9.0）：首跑暴露 0.9.0 对 `root_handoff_cmd` 报 SC2120——本批把完成度判定收进 `root_stage_report` 后 `common.sh` 内多了一个无参调用；按 `ldc_arch` 先例定点 disable，旧版 shellcheck 全仓 16 个文件复验通过（本机 0.11 不报，只在 apt 版上现形）。
+- CI：fresh-container 新增段待推送后手动触发验证；debian:13 腿与 arm64 腿本地未跑。
+
+## 跨仓待办（ADR-0007 统筹）
+
+- `docs/cli-parity.md`（sync 行）与 `docs/changelog-standard.md`（「机器对等」词条出处）为本仓主作者位，改动须同步 WDC 拷贝——dev-standard-guard 周检逐字比对，不同步即红。
+- WDC `setup-ubuntu.sh` 的「exit 2 且待办恰为 {desktop} 才容忍」分支自 ADR-0025 起不可达（无害）；其清理与叙事同步归 WDC 侧。
+- WDC 的 converged.json 快速路径属其辖区实现，去留归 WDC 自决（ADR-0026 统筹节）。
