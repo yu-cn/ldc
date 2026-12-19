@@ -1,4 +1,4 @@
-# ADR-0019：Docker 安装面收编厂商 apt 源（退役 get.docker.com 管道脚本）
+# Docker 安装面收编厂商 apt 源
 
 - 日期：2026-11-07
 - 状态：已接受（2026-11-07 优化批定夺，工单 optimize-batch 01）

@@ -9,3 +9,5 @@
 其余工具面天然架构无关：uv/vp/starship 官方安装器与 gh apt 源（`dpkg --print-architecture`）、get.docker.com 均自探测；字体 zip 与 apt 包名架构无关。WSL Ubuntu 作为 amd64 目标可直接跑 LDC，但**一个发行版只归一个管理器**——WDC 管的 WSL 侧继续归 WDC（见 ADR-0001）；无 systemd 的 WSL 里 docker 装得上起不来，此类机器用 `LDC_SKIP_DOCKER=1`。拒绝的替代：仅按首机锁 arm64（用户的 amd64 机器立即受害）；「尽力支持一切架构」（无 CI 验证面的空头承诺）；按架构写分支脚本（单点映射已足够，分支只会漂移）。
 
 **补记（2026-12-05 注；决策均见 [ADR-0007](0007-wdc-ldc-coordination.md)）**：本文两处表述已被取代——①「WDC 管的 WSL 侧继续归 WDC（见 ADR-0001）」自 ADR-0007 起反转为 WSL 发行版内部收敛委托 LDC（「一个发行版只归一个管理器」原则不变）；②「无 systemd 的 WSL 用 `LDC_SKIP_DOCKER=1`」自 ADR-0007 补记（2026-11-01）起由 `docker_skipped()` 自跳，环境变量仅余外部覆盖语义。
+
+**补记（2026-12-19 注）**：「其余工具面天然架构无关——uv/vp/starship 官方安装器与 gh apt 源、get.docker.com 均自探测」一句已随后续决策失效：vp 退役（[ADR-0016](0016-vp-retire-mise-takeover.md)）；uv / mise / starship / lazygit 改走 GitHub release 资产（资产段经 `ldc_arch()` 取得，命名例外在调用点注释）；Docker 改走官方 apt 源（[ADR-0019](0019-docker-vendor-apt-repo.md)）。架构单点与三道验证面不变。

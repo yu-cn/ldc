@@ -1,4 +1,4 @@
-# ADR-0014：上游跟进机制——人工挑选、结构化真源
+# 上游跟进机制——人工挑选、结构化真源
 
 LDC 的上游对标面是 microsoft/WindowsDeveloperConfig 的 **wsl-comfort**（apt 清单 /
 Starship / 终端主题化 / 字体）；引擎包目录是 Windows 侧事务，归 wdc 对标（其深调研与
@@ -24,3 +24,5 @@ check-upstream（wdc 的 winget 包维度对 LDC 无意义，反过来亦然—�
 吸收」。机制本身（结构化真源对账 + 基线 + 账本 + 30 天提醒）不变；文件名与
 `-UpdateBaseline` 参数为历史锚点保留不改。LDC 唯一的真上游关系在钉子资产一侧（五钉子
 钉的是各工具官方仓库的 release 资产——ADR-0020 的新鲜度巡检盯的是那一侧）。
+
+**补记（2026-12-19 注；决策见 [ADR-0026](0026-retire-posture-reversed-mechanisms.md)）**：`ldc status` 的「距上次检查 >30 天提醒」退役——终端用户的机器快照不该提醒仓库维护者的检查事务；本脚本、基线与账本保留，检查节奏归维护者自行安排。

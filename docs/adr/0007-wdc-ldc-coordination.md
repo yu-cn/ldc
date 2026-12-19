@@ -5,7 +5,7 @@ LDC 与 [WDC](https://github.com/yu-cn/wdc) 是同一主人的关联项目（本
 - **WDC 保留**：Windows 侧全部 + WSL 生命周期（启用 WSL、安装发行版、`wsl.conf` systemd、默认用户）。
 - **LDC 接管**：任何 Ubuntu/Debian 机器**内部**的一切收敛——包括 WDC 装出的 WSL Ubuntu（它本来就是一台 amd64 Linux，ADR-0006）。包、语言栈、dotfiles、验证全部走 LDC 单一实现，消灭 setup-ubuntu.sh 与 LDC 的双实现漂移（vp 钉子、bashrc/gitconfig 模板已是两份近似拷贝）。
 
-**委托契约**（WDC 侧改造见 `.scratch/dev-env/03-wdc-wsl-delegation.md`）：
+**委托契约**（WDC 侧改造见 [`.scratch/dev-env/done/03-wdc-wsl-delegation.md`](../.scratch/dev-env/done/03-wdc-wsl-delegation.md)）：
 
 1. LDC 获取：WSL 内首次 `git clone https://github.com/yu-cn/ldc.git ~/dev/ldc`；已存在则等同 `ldc sync` 的仓库步（fetch + `pull --ff-only`，分叉中止交人工）。
 2. root 委托：`wsl -d Ubuntu -u root -e bash ~/dev/ldc/scripts/install-packages.sh`——LDC 的 EUID=0 内联路径（ADR-0004），无需 sudo 交互。
@@ -38,3 +38,5 @@ LDC 与 [WDC](https://github.com/yu-cn/wdc) 是同一主人的关联项目（本
 拒绝的替代：WDC wrapper 以 `su -l <user> -c 'sudo -n …'` 复现 sudo 语境（WSL 默认用户 sudo 需密码，非交互必挂）；LDC 新开独立 root-ops 脚本（三件每件三五行的体量，并入 install-packages.sh 现有 root 面最省契约——退出码语义与「可独立 sudo 运行」红线不变）。
 
 **wsl.conf 管理权回 WDC**（补记 2026-11-14，主人定夺「WSL 配置归 WDC」——见 [ADR-0021](0021-wsl-platform-config-back-to-wdc.md)）：上节②（`/etc/wsl.conf` systemd 写入）随整文件管理权移交 WDC 单一实现（其 root 阶段保护合并，委托 install-packages.sh **之前**写入，fresh-machine 时序不变）；机器形态段瘦身为默认 shell + docker 组两件。本仓保留「systemd 生效」效果断言（Docker 域依赖，断效果不断实现）。
+
+**非桌面机器不再产生桌面待办**（补记 2026-12-19，决策见 [ADR-0025](0025-desktop-domain-na-on-non-desktop.md)）：`[LDC_TODO=desktop]` 的产生面收窄到真桌面机器——WSL 上 bootstrap 全部就位即退 0、零待办，直通成功；上节「exit 2 且待办恰为 {desktop} 才容忍」的分支自此不可达（无害），其清理与叙事同步归 WDC 侧。标记字面量与 exit 码语义不变。同日另一处环境变化：本仓 CI fresh-container 不再注入 `LDC_SKIP_DOCKER=1`——容器无 systemd，`docker_skipped()` 自跳已覆盖（上文 2026-11-01 补记末句的「CI 显式注入行为不变」自此作废）；变量仍保留为不想要 docker 的机器的外部覆盖。

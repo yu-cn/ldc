@@ -9,3 +9,5 @@
 关键取舍：不引入 Ansible/Salt 之类的配置管理引擎——单用户开发机的收敛用 600 行 bash 足以表达，引擎带来的 YAML/角色/jinja 抽象层与依赖管理成本不成比例；作为交换，失去引擎自带的漂移检测，由 `verify-machine.sh` 的断言组补位（无副作用、只读、可独立运行）。
 
 **附注（gitconfig 编辑器决策）**：模板不设 `core.editor`。WDC wsl 版的 `editor = code --wait` 是 Windows 侧习惯，Linux 服务器无 code；编辑器属机器偏好（自留地判据），不设则走 git 默认链（`GIT_EDITOR`/`VISUAL`/`EDITOR`/vi），每台机器自行决定。相对 WDC wsl 版同时去掉 `longpaths`（Windows 专属），保留 `autocrlf = input`（跨平台协作仓库的主流约定）。拒绝的替代：设为 `nano`（替机器做主，且 nano 未必在）；Ansible 全托管（重）；纯脚本硬编码包列表（失去清单可审查性，WDC 的分层经验已证明声明与编排分离的价值）。
+
+**补记（2026-12-19 注；决策分别见于 [ADR-0016](0016-vp-retire-mise-takeover.md)）**：本文两处表述已随后续决策变动——①编排层所列「用户级二进制安装（vp/starship/lazygit/字体）」中的 vp 已于 2026-10-31 退役，Node 归 mise；②「600 行 bash 足以表达」是立项时的规模，现约 2,800 行——增量来自后加的断言、预演、退出三个面与 CLI，仍是同构的 bash 实现，「不引入配置管理引擎」的结论不变。

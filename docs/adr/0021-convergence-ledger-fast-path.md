@@ -1,8 +1,10 @@
-# 0021 — 收敛账本：已收敛且声明未变时 ldc sync 走快速路径
+# 收敛账本：已收敛且声明未变时 ldc sync 走快速路径
 
 日期：2026-11-07 · 状态：已接受 · 联动：wdc 工单42 同构决策（主作者位 LDC）
 
 > **编号消歧（2026-12-05 注）**：本仓有两份 ADR-0021——本份（收敛账本快速路径，74a53ad 入库）与 [0021-wsl-platform-config-back-to-wdc.md](0021-wsl-platform-config-back-to-wdc.md)（wsl.conf 管理权回 WDC，22122a2 入库时撞号）。未重编号：重编会波及已发布 CHANGELOG 版本节与跨仓引用；行文引用请带主题词或链接文件名。
+
+> **已退役（2026-12-19）**：本决策被 [ADR-0026](0026-retire-posture-reversed-mechanisms.md) 取代——一次性配置姿态（[ADR-0022](0022-oneshot-posture-manual-update-reconverge.md)）下 sync 是罕见的显式动作，快速路径失去前提；收敛账本与 `ldc sync` 的跳过逻辑一并退役，`--full` 保留为空操作。本文留作决策史。
 
 ## 背景（谁在什么场景问的）
 
@@ -15,7 +17,7 @@
 3. **exit 语义与契约不动**：exit 2 照常返回、待办明细与 `[LDC_TODO=desktop]` 标记照常输出（ADR-0007 契约面零变化）——账本只加一层「已达终态」的记账，不改任何判定与退出码。
 4. **快速路径**：`ldc sync` 见「账本 commit == HEAD 且工作区干净」→ 跳过 bootstrap 仅 verify --quick（秒级）；quick 未过 FAIL 并指路 `ldc sync --full`（强制全量）。
 5. **脏树守卫**：未提交的声明编辑不改 HEAD——只判账本会漏，`git status --porcelain` 非空一律全量。
-6. **fail-safe**：账本缺失/损坏/首行非 40 位 hex/与 HEAD 不匹配一律回退全量——假账本会假绿，宁可慢不可假绿。账本可丢（机器本地状态，不入仓库，ADR-0004 模式），丢了下次全量后自愈。
+6. **fail-safe**：账本缺失/损坏/首行非 40 位 hex/与 HEAD 不匹配一律回退全量——假账本会假绿，宁可慢不可假绿。账本可丢（机器本地状态，不入仓库——同 wdc ADR-0004 的原则），丢了下次全量后自愈。
 
 ## 取舍
 

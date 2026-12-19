@@ -1,4 +1,4 @@
-# ADR-0013：收敛入口 flock 运行锁
+# 收敛入口 flock 运行锁
 
 bootstrap 与 `ldc sync` 都会动 apt 与下载事务，此前无并发防护（2026-10-25 grep
 bootstrap.sh / ldc / scripts 实证），并发会互相踩安装。上游引擎用全局命名互斥体
