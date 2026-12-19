@@ -43,6 +43,6 @@
 
 ## 跨仓待办（ADR-0007 统筹）
 
-- `docs/cli-parity.md`（sync 行与 exit 行）与 `docs/changelog-standard.md`（「机器对等」词条出处）为本仓主作者位，改动须同步 WDC 拷贝——dev-standard-guard 周检逐字比对，不同步即红。
+- `docs/cli-parity.md`（sync 行与 exit 行）与 `docs/changelog-standard.md`（「机器对等」词条出处）为本仓主作者位，改动须同步 WDC 拷贝——dev-standard-guard 周检逐字比对，不同步即红。**已闭环**（2026-12-19）：wdc 32adad6 字节级同步（动 WDC 前经 API 核对其 main 末端与既有拷贝——拷贝等于本仓改动前的版本，差异只来自本批）；双仓 dev-standard-guard 绿（LDC run 50460854234、wdc run 50460861658），wdc validate run 50460838998 绿。
 - WDC `setup-ubuntu.sh` 的「exit 2 且待办恰为 {desktop} 才容忍」分支自 ADR-0025 起不可达（无害）；其清理与叙事同步归 WDC 侧。
 - WDC 的 converged.json 快速路径属其辖区实现，去留归 WDC 自决（ADR-0026 统筹节）；`wdc exit` 的 pre-install 快照与 LDC 的 apt 记账是同构语义（ADR-0028 统筹节）。
