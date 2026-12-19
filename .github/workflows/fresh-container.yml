@@ -7,8 +7,9 @@ name: fresh-container
 # Debian 定夺 13+（2026-11-07 主人定夺）：12/bookworm 仓库缺 eza/git-delta（debian 腿首跑即暴露，
 # run 42372991814），README 承诺面同步收敛为 Debian 13+；trixie 清单全齐零改动。
 # arm64 腿在 GitHub 免费 arm64 runner（ubuntu-24.04-arm 仅对公开仓库免费——本仓库 MIT 开源，与 WDC 同形态）。
-# LDC_SKIP_DOCKER=1：容器无 systemd，docker 装了也起不来；LDC_SMOKE=1：冒烟降级——bootstrap
-# 待办不计（容器无桌面、身份占位，可退 0），verify 身份断言降为存在性检查（ADR-0004）。
+# 容器无 systemd：docker 域由 docker_skipped() 自跳，无需环境变量（2026-12-19 起不再注入 LDC_SKIP_DOCKER）。
+# LDC_SMOKE=1：冒烟降级——身份占位不计待办（可退 0），verify 身份断言降为存在性检查（ADR-0004）；
+# 桌面域在非桌面机器本就是形态级不适用、不产生待办（ADR-0025），不靠 SMOKE 降级。
 on:
   workflow_dispatch:
   schedule:
@@ -81,26 +82,79 @@ jobs:
     timeout-minutes: 30
     container: ${{ matrix.image }}
     steps:
-      # 容器无 git/curl：先装前置（等价 README 的「前置：装好 git 与 curl」），再 fresh clone
+      # 容器无 git/curl：先装前置（等价 README 的「前置：装好 git 与 curl」），再 fresh clone。
+      # sudo + 普通用户 dev（免密 sudo）供下方「以 sudo 启动的守护」步骤使用
       - name: 前置 + fresh clone
         run: |
           for i in 1 2 3; do
-              apt-get update -qq && apt-get install -y -qq git curl ca-certificates >/dev/null && break
-              [ "$i" -lt 3 ] || { echo "::error::apt 前置三次均失败"; exit 1; }
-              echo "apt 前置第 $i 次失败，$((i * 20)) 秒后重试"
-              sleep $((i * 20))
+            apt-get update -qq && apt-get install -y -qq git curl ca-certificates sudo >/dev/null && break
+            [ "$i" -lt 3 ] || { echo "::error::apt 前置三次均失败"; exit 1; }
+            echo "apt 前置第 $i 次失败，$((i * 20)) 秒后重试"
+            sleep $((i * 20))
           done
+          useradd -m -s /bin/bash dev
+          printf 'dev ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/dev && chmod 440 /etc/sudoers.d/dev
           git clone "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" /tmp/ldc
       - name: bootstrap（root 全量）
         env:
-          LDC_SKIP_DOCKER: '1'
           LDC_SMOKE: '1'
         run: bash /tmp/ldc/bootstrap.sh
       - name: verify（--quick）
         env:
-          LDC_SKIP_DOCKER: '1'
           LDC_SMOKE: '1'
         run: bash /tmp/ldc/scripts/verify-machine.sh --quick
+      # 只读面冒烟（此前 CI 从不执行 plan / status / audit / triage——前两者是安装逻辑的第二份实现，漂移过两次；
+      # 后两者一个 exit 恒 0、一个只在交互终端跑，坏了没有任何信号）：
+      # ① 已收敛机器上 plan 不得再有「将变更」（投影与安装面一致的机械断言） ② ldc status 人读与 --json 出口可用
+      # ③ audit 跑完两个方向且扣除面成立 ④ triage 零漂移退 0，制造一处漂移后分诊循环确实迭代到漂移项
+      - name: ldc plan / ldc status / audit / triage（只读面冒烟）
+        run: |
+          bash /tmp/ldc/scripts/plan-machine.sh > /tmp/plan.log 2>&1
+          rc=$?
+          cat /tmp/plan.log
+          [ "$rc" -eq 0 ] || { echo "::error::plan 退出码 $rc"; exit 1; }
+          if grep -q '\[FAIL\]' /tmp/plan.log; then echo "::error::plan 有 FAIL 项"; exit 1; fi
+          if grep -q '\[PLAN\]' /tmp/plan.log; then echo "::error::已收敛机器上 plan 仍有「将变更」——预演面与安装面漂移"; exit 1; fi
+          bash /tmp/ldc/ldc > /tmp/status.log 2>&1 || { cat /tmp/status.log; echo "::error::ldc status 非 0"; exit 1; }
+          bash /tmp/ldc/ldc status --json | jq -e '.tool == "ldc" and .command == "status"' > /dev/null \
+            || { echo "::error::ldc status --json 不是合法 JSON 或键口径不符"; exit 1; }
+          # audit（清单准入对账，exit 恒 0——所以要断言内容）：「自装未声明」不得出现 gh——它经专项段（官方 apt 源）
+          # 安装、apt 账本记为手动装，全靠 common.sh 的特殊安装面扣除；「已声明未装」只允许是可选包组
+          # （通用核心清单必须全在装；可选包组指名才装，ADR-0010）
+          bash /tmp/ldc/scripts/audit-machine.sh > /tmp/audit.log 2>&1 || { cat /tmp/audit.log; echo "::error::audit 退出非 0"; exit 1; }
+          cat /tmp/audit.log
+          grep -q 'audit · 已声明未装' /tmp/audit.log || { echo "::error::audit 没跑到「已声明未装」方向"; exit 1; }
+          if sed -n '/audit · 自装未声明/,/audit · 已声明未装/p' /tmp/audit.log | grep -qx '  gh'; then
+            echo "::error::audit 把 gh 算成「自装未声明」——特殊安装面与 install-packages.sh 漂移"; exit 1
+          fi
+          if sed -n '/audit · 已声明未装/,$p' /tmp/audit.log | grep -qE '^  [^ ]+（(base-linux|cli-tools|desktop-apps)）$'; then
+            echo "::error::audit 报通用核心清单有包未装——收敛有洞"; exit 1
+          fi
+          # triage（落点漂移分流）：零漂移退 0；制造一处漂移后经伪终端进交互循环，必须迭代到该漂移项
+          # （2026-12-19 实录：dotfiles_map 读取面改动后 triage 的循环 done 行漏改，交互循环静默空转而 validate 全绿）
+          bash /tmp/ldc/scripts/triage-dotfiles-drift.sh < /dev/null > /tmp/triage.log 2>&1 \
+            || { cat /tmp/triage.log; echo "::error::零漂移机器上 triage 非 0"; exit 1; }
+          grep -q '全部落点与模板一致' /tmp/triage.log || { cat /tmp/triage.log; echo "::error::已收敛机器上 triage 报漂移"; exit 1; }
+          cp "$HOME/.bashrc" /tmp/bashrc.keep
+          printf '\n# drift\n' >> "$HOME/.bashrc"
+          printf 'd\n' | script -qec 'bash /tmp/ldc/scripts/triage-dotfiles-drift.sh' /dev/null > /tmp/triage-drift.log 2>&1 \
+            || { cat /tmp/triage-drift.log; echo "::error::triage 漂移路径退出非 0"; exit 1; }
+          cp /tmp/bashrc.keep "$HOME/.bashrc"
+          cat /tmp/triage-drift.log
+          grep -q '1 项落点与模板不一致' /tmp/triage-drift.log || { echo "::error::triage 没报出制造的漂移"; exit 1; }
+          grep -q '跳过（留待下次）' /tmp/triage-drift.log || { echo "::error::分诊循环没有迭代到漂移项"; exit 1; }
+          echo "只读面冒烟通过：plan 零将变更 · status 人读/JSON 出口可用 · audit 两方向 · triage 零漂移 + 漂移路径"
+      # 以 sudo 启动的守护（ADR-0004）：EUID=0 且 SUDO_USER 在位 = 「sudo bash bootstrap.sh」——user 阶段会装进
+      # /root。bootstrap 应拒绝（exit 1 + 判定行），不碰 dev 的家目录
+      - name: 以 sudo 启动的守护（应拒绝）
+        run: |
+          set +e
+          su dev -c 'cd /tmp/ldc && sudo -n bash bootstrap.sh' > /tmp/sudo-boot.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/sudo-boot.log
+          [ "$rc" -eq 1 ] || { echo "::error::期望 exit 1（拒绝以 sudo 启动），实际 $rc"; exit 1; }
+          grep -q '以 sudo 启动' /tmp/sudo-boot.log || { echo "::error::未见拒绝原因"; exit 1; }
       # 幂等证明（工单 upstream-borrow/04；上游 CI 同语义：装完重跑一遍，零变更才算收敛干净）
       # ADR-0024 退出面全环腿（对齐 WDC fresh-machine）：装了→退→退了→装。容器 root 上下文，
       # apt 直接可跑、无 sudo 交接分支；断言机器状态已清后重装一次证明可回
@@ -110,9 +164,8 @@ jobs:
           [ ! -e "$HOME/.local/state/ldc" ] || { echo "::error::状态目录未清"; exit 1; }
           [ ! -e "$HOME/.ldc" ] || { echo "::error::指针未清"; exit 1; }
           [ ! -e "$HOME/.local/bin/ldc" ] || { echo "::error::ldc 链接未清"; exit 1; }
-          # 声明面镜像断言（ADR-0024 修订）：钉子二进制全卸、gh 包与官方源行同退、env.sh 事实文件清
+          # 声明面镜像断言（ADR-0024 修订）：钉子二进制全卸、gh 包与官方源行同退
           [ ! -e "$HOME/.local/bin/lazygit" ] || { echo "::error::lazygit 未卸"; exit 1; }
-          [ ! -e "$HOME/.config/ldc/env.sh" ] || { echo "::error::env.sh 事实文件未清"; exit 1; }
           if command -v gh >/dev/null 2>&1; then echo "::error::gh 包未卸"; exit 1; fi
           [ ! -e /etc/apt/sources.list.d/github-cli.list ] || { echo "::error::gh 源行未清"; exit 1; }
       - name: 退了→装（exit 后重新 bootstrap）
@@ -124,7 +177,6 @@ jobs:
           [ "$rc" -le 2 ] || { echo "::error::重装 bootstrap 退出码 $rc"; exit 1; }
       - name: 重跑 bootstrap（幂等证明：第二遍应零变更）
         env:
-          LDC_SKIP_DOCKER: '1'
           LDC_SMOKE: '1'
         run: |
           set +e
