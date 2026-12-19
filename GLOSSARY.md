@@ -16,7 +16,8 @@
 | **桌面栈** | `desktop_stack_present()` 的判定对象：机器装有 GNOME 桌面栈（gsettings 在位且非 WSL）。无桌面栈的机器（WSL / headless / 容器）桌面域与桌面应用域皆不适用——bootstrap 记 SKIP、不产生待办（ADR-0025）；桌面栈机器但无图形会话（SSH 上下文）才是待办 |
 | **通用核心** | 「每台 Ubuntu/Debian 开发机都需要」的内容，判据决定什么进仓库（ADR-0003）；同轴判例：VSCode 扩展/设置/键位属**账号态**，让位原生设置同步（ADR-0023） |
 | **一次性配置** | 默认姿态（ADR-0022）：bootstrap 跑一次即休眠，机器日常归用户、漂移合法；更新（拉新声明再跑）与回归（拉回当前声明）皆为显式手动行为，回归前先 `ldc plan` 预演 |
-| **退出（exit）** | `ldc exit` 的完整退出语义（ADR-0024，对齐 wdc exit）：声明面全退（apt 核心域/二进制/dotfiles 落点）、数据面不动（runtime/venv/cache、Docker 卷、共享资源豁免）；不代跑面另列（Docker 引擎、桌面应用域、可选包组、NF 字体——指引见 undo 表）；默认预演 `--yes` 执行；`--keep-tools` 为只删机器状态的「状态退出」 |
+| **退出（exit）** | `ldc exit` 的完整退出语义（ADR-0024，对齐 wdc exit）：LDC 写入面全退（apt 面/二进制/dotfiles 落点）、数据面不动（runtime/venv/cache、Docker 卷）；不代跑面另列（Docker 引擎、桌面应用域、可选包组、NF 字体——指引见 undo 表）；默认预演 `--yes` 执行；`--keep-tools` 为只删机器状态的「状态退出」 |
+| **apt 记账** | `/var/lib/ldc/apt-installed`：root 阶段记下 LDC 经 apt 实际装上的包（一行一个；装之前就在位的不记）；`ldc exit` 的 apt 面只卸在册的——dpkg 分不清「谁装的」（ADR-0028）。记账之前的存量机无账本，apt 面不代卸、只提示 |
 | **可选包组** | 常用但非每台必需的工具清单（如 media-doc）：平铺 `configs/<名>.pkg`，指名安装、装没装由 dpkg 记账，不进断言面（ADR-0010） |
 | **干跑预演（plan）** | 只读投影「重跑会做什么」：OK=已就位 / PLAN=将变更 / SKIP=不适用 / INFO=需手工；与 verify（断言现状）互补，sudo 前先看一眼 |
 | **清单准入对账（audit）** | `ldc audit` 只读对账：①自装未声明（showmanual − 全部 .pkg 并集 − 特殊安装面 gh/docker，滤系统底座）= 准入候选；②已声明未装 = 收敛待办。恒 exit 0，核销语义在 verify |

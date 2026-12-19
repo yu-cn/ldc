@@ -14,9 +14,9 @@
 
 **支持的机器形态**：Ubuntu 24.04+ / Debian 13+（双发行版 × 双架构四腿均入 CI 冒烟矩阵实证；Debian 12 缺 eza/git-delta 不在面内）· **amd64 / arm64 双架构一等公民**（[ADR-0006](docs/adr/0006-dual-arch-first-class.md)），其它架构在 bootstrap 预检即失败。WSL Ubuntu 亦属 amd64 目标可直接跑；WDC 管理的发行版按 ADR-0007 走委托路径（一个发行版只归一个管理器）；无 systemd 的机器 docker 域自动跳过，systemd 生效后重跑补装。
 
-**安全与边界**：幂等重跑（已就位即跳过）· 只装不删、清单外不碰——无卸载清单，机器私有内容不受影响（[ADR-0003](docs/adr/0003-universal-core-and-machine-reserve.md)）· apt + dpkg 账本——安装即记账、卸载面可机械核销（无注册表故无需 pre-install 快照，还原对照见 [undo 表](docs/undo-table.md)）· dotfiles 落点为模板渲染拷贝——仓库缺席不影响已收敛机器；纯模板更新直接重渲染（渲染账本判定），机器侧改动覆盖前必备份 `*.bak`（[ADR-0015](docs/adr/0015-copy-render-not-symlink.md)）· Docker daemon 只做受保护合并，绝不自动重启（[ADR-0009](docs/adr/0009-docker-daemon-protected-merge.md)）。动手前想先看？`ldc plan` 干跑预演「重跑会做什么」，只读零变更。
+**安全与边界**：幂等重跑（已就位即跳过）· 只装不删、清单外不碰——无卸载清单，机器私有内容不受影响（[ADR-0003](docs/adr/0003-universal-core-and-machine-reserve.md)）· apt 面——root 阶段把实际装上的包记进机器本地账本，`ldc exit` 只卸在册的（先于 LDC 在装的包不动，[ADR-0028](docs/adr/0028-exit-apt-surface-by-install-ledger.md)；手工撤销对照见 [undo 表](docs/undo-table.md)）· dotfiles 落点为模板渲染拷贝——仓库缺席不影响已收敛机器；纯模板更新直接重渲染（渲染账本判定），机器侧改动覆盖前必备份 `*.bak`（[ADR-0015](docs/adr/0015-copy-render-not-symlink.md)）· Docker daemon 只做受保护合并，绝不自动重启（[ADR-0009](docs/adr/0009-docker-daemon-protected-merge.md)）。动手前想先看？`ldc plan` 干跑预演「重跑会做什么」，只读零变更。
 
-**1.0.0 承诺面**：一次性配置 · 显式更新/回归 · 完整退出（[`ldc exit`](docs/adr/0024-ldc-exit.md) 声明面全退、数据面不动；[undo 表](docs/undo-table.md) 手工正典）· 漂移不纠察。存量机升级一条 `ldc sync`，行为差异见[升级指引](docs/upgrade-v1.md)。
+**1.0.0 承诺面**：一次性配置 · 显式更新/回归 · 完整退出（[`ldc exit`](docs/adr/0024-ldc-exit.md) LDC 写入面全退、数据面不动——apt 面只卸 LDC 装的；[undo 表](docs/undo-table.md) 手工正典）· 漂移不纠察。存量机升级一条 `ldc sync`，行为差异见[升级指引](docs/upgrade-v1.md)。
 
 ## 快速开始（新机器）
 
@@ -92,7 +92,7 @@ bashrc（历史/别名/fzf/zoxide/starship + 末尾 `.bashrc.local` 机器自留
 | `ldc sync` | 手动更新/回归入口（fetch → pull --ff-only → bootstrap → verify 全量，恒全量；ADR-0022） |
 | `ldc verify [--full]` / `ldc audit` | 机器断言（默认 --quick）/ 清单准入对账（自装未声明 / 已声明未装，只读） |
 | `ldc triage` / `ldc log` / `ldc help` | dotfiles 落点漂移分流 / 最近日志尾部 / 帮助与版本（子命令后接 `-h` 出该命令详解；Tab 补全词表解析自脚本单一来源） |
-| `ldc exit [--yes] [--keep-tools]` | 退出 LDC：默认预演，`--yes` 执行；声明面全退、数据面不动（[ADR-0024](docs/adr/0024-ldc-exit.md)），`--keep-tools` 只删机器状态 |
+| `ldc exit [--yes] [--keep-tools]` | 退出 LDC：默认预演，`--yes` 执行；LDC 写入面全退、数据面不动（[ADR-0024](docs/adr/0024-ldc-exit.md)）；apt 面只卸 root 阶段记账里的包，先于 LDC 在装的不动（[ADR-0028](docs/adr/0028-exit-apt-surface-by-install-ledger.md)）；`--keep-tools` 只删机器状态 |
 | `bash bootstrap.sh` | 完整收敛（更新/回归的显式重跑入口）——以普通用户运行；`sudo bash bootstrap.sh` 会被拒绝（user 阶段会装进 `/root`） |
 | `bash validate.sh` | 只做无副作用校验（bash -n + shellcheck + 清单格式与机制自测） |
 | `bash scripts/verify-machine.sh [--quick]` | 机器断言的脚本直跑形态 |

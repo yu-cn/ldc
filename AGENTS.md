@@ -13,8 +13,8 @@ LDC：一条命令把 Ubuntu/Debian 机器收敛到声明状态（幂等、可�
 ## 结构速览
 
 - `configs/` 声明式层（清单与版本钉子；可选包组平铺其中——指名安装、不进断言，ADR-0010） · `scripts/` 编排层（阶段脚本 install-packages / install-user-tools / install-dotfiles / apply-desktop） · `dotfiles/` dotfiles 层（ADR-0002；落点渲染拷贝见 ADR-0015）
-- **声明表在 `scripts/lib/common.sh`**：安装面（`install-*`）、断言面（verify）、预演面（plan）、退出面（exit）对同一份声明逐项镜像，共读五张表——`dotfiles_map`（落点映射）、`user_tools`（用户级钉子工具）、`core_pkgs`（通用核心清单）、`compat_links`（fd/bat 兼容链接）、`DOCKER_PKGS`。新增声明项只改表，不要在四个脚本里各抄一份；root 阶段完成度只有 `root_stage_report` 一个判定源（verify 与 `ldc status` / bootstrap 交接核销同读）
-- `bootstrap.sh` 唯一入口（`scripts/get.sh` 远程一键引导，转发它）· `validate.sh` 无副作用校验（bootstrap 第 2 阶段只跑 `--preflight`：语法 + 清单格式；shellcheck 与机制自测归 pre-commit / CI，ADR-0027）· `ldc` CLI · `scripts/verify-machine.sh` 机器断言 · `scripts/plan-machine.sh` 干跑预演（只读）· `scripts/audit-machine.sh` 清单准入对账 · `scripts/triage-dotfiles-drift.sh` 落点漂移分流 · `scripts/check-upstream.sh` 参考资源对账 · `scripts/exit-ldc.sh` 退出执行体（`ldc exit`，ADR-0024）
+- **声明表在 `scripts/lib/common.sh`**：安装面（`install-*`）、断言面（verify）、预演面（plan）、退出面（exit）对同一份声明逐项镜像，共读五张表——`dotfiles_map`（落点映射）、`user_tools`（用户级钉子工具）、`core_pkgs`（通用核心清单）、`compat_links`（fd/bat 兼容链接）、`DOCKER_PKGS`。新增声明项只改表，不要在四个脚本里各抄一份；root 阶段完成度只有 `root_stage_report` 一个判定源（verify 与 `ldc status` / bootstrap 交接核销同读）；退出面的 apt 记账读写也在本文件（`apt_ledger_file` / `apt_ledger_add` / `apt_ledger_list` / `apt_ledger_split`，ADR-0028——`ldc exit` 只卸 root 阶段记账里的包，先于 LDC 在装的不代卸）
+- `bootstrap.sh` 唯一入口（`scripts/get.sh` 远程一键引导，转发它）· `validate.sh` 无副作用校验（bootstrap 第 2 阶段只跑 `--preflight`：语法 + 清单格式；shellcheck 与机制自测归 pre-commit / CI，ADR-0027）· `ldc` CLI · `scripts/verify-machine.sh` 机器断言 · `scripts/plan-machine.sh` 干跑预演（只读）· `scripts/audit-machine.sh` 清单准入对账 · `scripts/triage-dotfiles-drift.sh` 落点漂移分流 · `scripts/check-upstream.sh` 参考资源对账 · `scripts/exit-ldc.sh` 退出执行体（`ldc exit`，ADR-0024；apt 面按记账卸载，ADR-0028）
 - `CONTRIBUTING.md` 对外贡献指南 · `docs/dev-standard.md` 内部开发规范（双仓同源，主作者位 LDC，ADR-0012） · `docs/changelog-standard.md` CHANGELOG 格式规范（Keep a Changelog 2.0.0 中文化改造版，双仓同源，主作者位 LDC）
 
 ## 姊妹仓库 WDC 统筹（ADR-0007）

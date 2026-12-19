@@ -36,4 +36,4 @@ curl -fsSL https://raw.githubusercontent.com/yu-cn/ldc/main/scripts/get.sh | bas
 ## 新能力速览
 
 - `ldc plan`——更新/回归前预演（漂移积累越久回归覆盖面越大，先看一眼）
-- `ldc exit [--yes] [--keep-tools]`——完整退出（预演默认；共享资源豁免、数据面不动红线见 [undo 表](undo-table.md)）
+- `ldc exit [--yes] [--keep-tools]`——完整退出（预演默认；apt 面只卸 root 阶段记账里的包——升级上来的存量机账本为空、apt 面不代卸，[ADR-0028](adr/0028-exit-apt-surface-by-install-ledger.md)；数据面不动红线见 [undo 表](undo-table.md)）
