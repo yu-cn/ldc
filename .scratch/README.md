@@ -18,4 +18,4 @@
 | `optimize-batch/` | 优化批：docker apt 源、钉子巡检、安装器收编、合批安装、CLI 体验（工单 01–05） | 全部归档 |
 | `cli-ux-batch/` | CLI 体验：status --json、-h 详解、log 校验、sync BEL、Tab 补全、parity 契约（工单 01–06） | 全部归档 |
 | `ldc-1.0.0-research/` | 1.0.0 立项与发布（issues 01–04） | 全部归档 |
-| `takeover-simplification/` | 2026-12-19 接手成本评估落地：退役失去前提的机制、声明表化、缺陷订正（spec + 工单 01） | 工单 01 待办 |
+| `takeover-simplification/` | 2026-12-19 接手成本评估落地：退役失去前提的机制、声明表化、缺陷订正、exit 卸载面按记账（spec + 工单 01） | 全部归档 |

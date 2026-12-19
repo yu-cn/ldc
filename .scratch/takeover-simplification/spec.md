@@ -22,26 +22,27 @@
 | bootstrap 拒绝以 sudo 启动；root 阶段完成度与安装面逐项镜像 | `bootstrap.sh` / `common.sh` | [0004 补记](../../docs/adr/0004-root-user-two-phase-and-sudo-handoff.md) |
 | 判定行色码入日志的修复；`ldc help` 补 exit、verify 六组；plan 补默认 shell | `bootstrap.sh` / `ldc` / `plan-machine.sh` | — |
 | `dotfiles_map` 去生效门列；CI 去冗余 `LDC_SKIP_DOCKER`，只读面冒烟补 plan / status / audit / triage（含漂移路径），补 sudo 守护腿 | `common.sh` / `fresh-container.yml` | — |
-| 文档订正：ADR 误引与断链、六份标题归一、GLOSSARY 补六个词条、AGENTS 坑1 压缩、triage「红线」措辞 | 各文档 | — |
+| `ldc exit` 的 apt 面按记账卸载：只卸 root 阶段实际装上的包，先于 LDC 在装的不代卸（[工单 01](done/01-exit-removal-scope.md)） | `common.sh` / `install-packages.sh` / `exit-ldc.sh` / `validate.sh` / `fresh-container.yml` | [0028](../../docs/adr/0028-exit-apt-surface-by-install-ledger.md)（ADR-0024 修订四） |
+| 文档订正：ADR 误引与断链、六份标题归一、GLOSSARY 补八个词条、AGENTS 坑1 压缩、triage「红线」措辞 | 各文档 | — |
 
 ## 已评估、本批不做
 
 - **`configs/desktop.gsettings` 改名 `gnome.gsettings`**：1.0.0 起 SemVer 完整生效，清单文件改名对 fork 维护者属破坏性变更，收益（与 `desktop-apps.pkg` 区分）不抵——改以 GLOSSARY 与 `common.sh` 注释说明两域的对应关系。
 - **`suggest_cmd` 的莱文斯坦距离**：cli-parity 契约「唯一前缀命中优先，再看编辑距离 ≤2」绑定的双仓 UX 约定，单侧删除即破坏 parity；留着。
 - **存量机的一次性清理**（删旧的 `env.sh` / `converged`）：都是无害孤儿文件，不值得为它们加一段迁移代码；undo 表注明可手删。
-- **`ldc exit` 的卸载面**：行为风险，另开工单 01。
 - **LDC 缩写的展开**：全仓与 WDC 均从未展开过，不臆造；待主人给定后补进 README 与 GLOSSARY。
-- **README 首屏演示重录**（发布前待办）：`docs/demo.cast` 仍是改造前的输出——`ldc status` 含已退役的「参考资源检查」行，exit 预演含 `env.sh` 与 T2 代号。README 称它为「真实命令输出脱敏生成」，发布前须按「文档」一节的配方（asciinema 录制 → agg 转 GIF）重录；落地批的本机没有这两个工具，且脱敏要人工过目。
+- **README 首屏演示重录**（发布前待办）：`docs/demo.cast` 仍是改造前的输出——`ldc status` 含已退役的「参考资源检查」行，exit 预演含 `env.sh` 与 T2 代号。README 称它为「真实命令输出脱敏生成」，发布前须按「文档」一节的配方重录；落地批的本机没有这两个工具，且脱敏要人工过目。
 
 ## 验证锚点
 
-- 本机（WSL，Ubuntu 26.04）：`validate.sh` 全量全绿（含四个新自测：声明表完整性、bootstrap 判定行解析、仓内函数调用完整性、`ldc help` 总览列全命令表——后者的反向对照：注入「调用已删函数 / 拼错函数名 / common.sh 定义被改名 / trap 引用未定义函数」五例，自测逐一点名）；`validate.sh --preflight` 41 行（全量 65 行）；`ldc verify --quick` 全绿；伪终端实跑 `bootstrap.sh` 退 0（此前退 2）、日志 0 条色码行（139 → 106 行）、bashrc 走纯模板更新路径无新 `.bak`；二遍零 CHANGED；`ldc sync --full` 一路走到 verify 全绿。
-- 本地容器（ubuntu:24.04，root 内联路径，照 fresh-container smoke 腿；只读面冒烟与 sudo 守护两步不手抄——从工作流 YAML 取出步骤脚本原文，按 GitHub 的 `bash -e -o pipefail` 口径执行）：bootstrap 退 0 且 docker 域无 `LDC_SKIP_DOCKER` 自跳；verify 退 0；plan 零「将变更」；`ldc status --json` 合法；audit 跑完两方向且 gh 不在「自装未声明」候选；triage 零漂移退 0，制造一处漂移后经伪终端迭代到漂移项（`.bashrc` 还原后与模板逐字节一致）；sudo 守卫步骤退 0 并印原因；`ldc exit --yes` 按工具表卸五件二进制、还原 `.bak`；重装时四个钉子真实下载通过 sha256；二遍零 CHANGED。
-- 容器内另跑 `validate.sh` 全量，对的是旧版工具链（grep 3.11 / sed 4.9 / shellcheck 0.9.0）：首跑暴露 0.9.0 对 `root_handoff_cmd` 报 SC2120——本批把完成度判定收进 `root_stage_report` 后 `common.sh` 内多了一个无参调用；按 `ldc_arch` 先例定点 disable，旧版 shellcheck 全仓 16 个文件复验通过（本机 0.11 不报，只在 apt 版上现形）。
-- CI：fresh-container 新增段待推送后手动触发验证；debian:13 腿与 arm64 腿本地未跑。
+- 本机（WSL，Ubuntu 26.04）：`validate.sh` 全量全绿（含六个新自测：声明表完整性、退出面记账读写与分流、bootstrap 判定行解析、仓内函数调用完整性、`ldc help` 总览列全命令表、工作流 run 脚本语法——后两者的反向对照分别注入「调用已删函数 / 拼错函数名 / common.sh 定义被改名 / trap 引用未定义函数」五例与「`}` 代 `fi` / 漏 `fi`」两例，自测逐一点名到文件与步骤）；`validate.sh --preflight` 41 行（全量 71 行）；`ldc verify --quick` 全绿；伪终端实跑 `bootstrap.sh` 退 0（此前退 2）、日志 0 条色码行（139 → 106 行）、bashrc 走纯模板更新路径无新 `.bak`；二遍零 CHANGED；`ldc sync --full` 一路走到 verify 全绿。
+- 本地容器（ubuntu:24.04，root 内联路径；fresh-container smoke 腿各步脚本自工作流 YAML 取出原文、按 CI 对容器任务的口径 `sh -e` 执行——CI 日志的 shell 行实证容器任务默认是 `sh -e {0}` 而非 bash）：bootstrap 退 0 且 docker 域无 `LDC_SKIP_DOCKER` 自跳；verify 退 0；只读面冒烟步骤退 0——plan 零「将变更」、`ldc status --json` 合法、audit 跑完两方向且 gh 不在「自装未声明」候选、triage 零漂移退 0 且制造一处漂移后经伪终端迭代到漂移项（`.bashrc` 还原后与模板逐字节一致）；sudo 守卫步骤退 0；`ldc exit --yes` 按工具表卸五件二进制、还原 `.bak`；重装时四个钉子真实下载通过 sha256；二遍零 CHANGED。
+- exit 记账（ADR-0028）的容器验证：首装后账本 21 行、属主 root、权限 644，前置步骤装的 git / curl / ca-certificates 不在册；退出腿 rc=0——在册的 21 个包与 gh 全卸，三个先于 LDC 在装的包仍在装，账本与 `/var/lib/ldc` 清掉；重装后重新入册；存量机形态（删账本后预演）带「不代卸」提示且零变更。`--keep-tools` 保留账本与工具、只清状态——另以伪账本的小容器单验两支（全环脚本的第 9 段把「第 8 段已删账本」误判为失败，属测试脚本问题）。
+- 容器内另跑 `validate.sh` 全量，对的是旧版工具链（mawk 1.3.4 / grep 3.11 / sed 4.9 / shellcheck 0.9.0）：首跑暴露 0.9.0 对 `root_handoff_cmd` 报 SC2120——本批把完成度判定收进 `root_stage_report` 后 `common.sh` 内多了一个无参调用；按 `ldc_arch` 先例定点 disable，旧版 shellcheck 全仓 16 个文件复验通过（本机 0.11 不报，只在 apt 版上现形）。
+- CI：fresh-container 新增段与退出腿的记账断言待推送后手动触发验证；debian:13 腿与 arm64 腿本地未跑。
 
 ## 跨仓待办（ADR-0007 统筹）
 
-- `docs/cli-parity.md`（sync 行）与 `docs/changelog-standard.md`（「机器对等」词条出处）为本仓主作者位，改动须同步 WDC 拷贝——dev-standard-guard 周检逐字比对，不同步即红。
+- `docs/cli-parity.md`（sync 行与 exit 行）与 `docs/changelog-standard.md`（「机器对等」词条出处）为本仓主作者位，改动须同步 WDC 拷贝——dev-standard-guard 周检逐字比对，不同步即红。
 - WDC `setup-ubuntu.sh` 的「exit 2 且待办恰为 {desktop} 才容忍」分支自 ADR-0025 起不可达（无害）；其清理与叙事同步归 WDC 侧。
-- WDC 的 converged.json 快速路径属其辖区实现，去留归 WDC 自决（ADR-0026 统筹节）。
+- WDC 的 converged.json 快速路径属其辖区实现，去留归 WDC 自决（ADR-0026 统筹节）；`wdc exit` 的 pre-install 快照与 LDC 的 apt 记账是同构语义（ADR-0028 统筹节）。
