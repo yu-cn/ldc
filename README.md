@@ -1,4 +1,4 @@
-# LDC — 声明式 Linux 开发环境（Ubuntu/Debian）
+# LDC（Linux Developer Config）— 声明式 Linux 开发环境（Ubuntu/Debian）
 
 > clone 之后一条命令，任何一台 Ubuntu/Debian 机器一次性配置到声明状态：软件、语言运行时、CLI 工具、GNOME 桌面偏好、dotfiles。跑完即休眠，机器日常归你、漂移合法；想跟进新声明（更新）或收回声明状态（回归）时显式再跑——幂等、可重放（[ADR-0022](docs/adr/0022-oneshot-posture-manual-update-reconverge.md)）。
 
@@ -10,7 +10,7 @@
 </p>
 <p align="center"><sub>↑ 速览：<code>ldc</code> 快照 · <code>ldc plan</code> 干跑预演 · <code>ldc exit</code> 完整退出预演（源文件 <a href="docs/demo.cast">docs/demo.cast</a>）</sub></p>
 
-基于 [WDC](https://github.com/yu-cn/wdc)（Windows + WSL 同思路仓库）的经验自建，独立仓库不 fork（[ADR-0001](docs/adr/0001-own-tree-not-fork-wdc.md)）。两仓为**对等的关联项目**：WDC 主管 Windows 侧，LDC 主管 Linux 侧（含 WSL Ubuntu），各自完整自闭环；WSL 的 Linux 收敛由 WDC 移交 LDC（[ADR-0007](docs/adr/0007-wdc-ldc-coordination.md)）。仓库以 [MIT](LICENSE) 开源，欢迎直接使用或 fork 改造成你自己的环境。
+基于 [WDC](https://github.com/yu-cn/wdc)（Windows Developer Config，Windows + WSL 同思路仓库）的经验自建，独立仓库不 fork（[ADR-0001](docs/adr/0001-own-tree-not-fork-wdc.md)）。两仓为**对等的关联项目**：WDC 主管 Windows 侧，LDC 主管 Linux 侧（含 WSL Ubuntu），各自完整自闭环；WSL 的 Linux 收敛由 WDC 移交 LDC（[ADR-0007](docs/adr/0007-wdc-ldc-coordination.md)）。仓库以 [MIT](LICENSE) 开源，欢迎直接使用或 fork 改造成你自己的环境。
 
 **支持的机器形态**：Ubuntu 24.04+ / Debian 13+（双发行版 × 双架构四腿均入 CI 冒烟矩阵实证；Debian 12 缺 eza/git-delta 不在面内）· **amd64 / arm64 双架构一等公民**（[ADR-0006](docs/adr/0006-dual-arch-first-class.md)），其它架构在 bootstrap 预检即失败。WSL Ubuntu 亦属 amd64 目标可直接跑；WDC 管理的发行版按 ADR-0007 走委托路径（一个发行版只归一个管理器）；无 systemd 的机器 docker 域自动跳过，systemd 生效后重跑补装。
 

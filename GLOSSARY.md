@@ -2,7 +2,7 @@
 
 | 术语 | 含义 |
 |---|---|
-| **LDC** | 本仓库与其命令行工具的名字（`ldc`）：声明式 Linux 开发环境——一条命令把 Ubuntu/Debian 机器收敛到声明状态 |
+| **LDC** | Linux Developer Config：本仓库与其命令行工具的名字（`ldc`），与姊妹项目 WDC（Windows Developer Config）同构命名——声明式 Linux 开发环境，一条命令把 Ubuntu/Debian 机器收敛到声明状态 |
 | **bootstrap** | 收敛入口（`bootstrap.sh`）：预检 → 声明预检 → root 阶段 → user 工具 → 桌面 → dotfiles → 汇总；幂等可重放 |
 | **收敛** | 把机器带到声明状态的动作（借自配置管理领域的 converge）：bootstrap 跑一遍即一次收敛。一次性配置姿态下只在显式时点发生 |
 | **声明预检** | bootstrap 第 2 阶段（`validate.sh --preflight`）：只验脚本语法与清单格式；shellcheck 与机制自测守的是开发者，归 pre-commit / CI（ADR-0027） |

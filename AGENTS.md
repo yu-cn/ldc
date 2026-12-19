@@ -1,6 +1,6 @@
 # AGENTS.md — 在本仓库干活的 agent 请先读
 
-LDC：一条命令把 Ubuntu/Debian 机器收敛到声明状态（幂等、可重放、可迁移），思路与结构对齐 [WDC](https://github.com/yu-cn/wdc)。默认姿态是**一次性配置**（ADR-0022）：bootstrap 跑一次即休眠，更新与回归皆为显式手动行为——漂移是合法状态，不做日常纠察；完整退出走 `ldc exit`（ADR-0024）。
+LDC（Linux Developer Config，与 WDC〔Windows Developer Config〕同构命名）：一条命令把 Ubuntu/Debian 机器收敛到声明状态（幂等、可重放、可迁移），思路与结构对齐 [WDC](https://github.com/yu-cn/wdc)。默认姿态是**一次性配置**（ADR-0022）：bootstrap 跑一次即休眠，更新与回归皆为显式手动行为——漂移是合法状态，不做日常纠察；完整退出走 `ldc exit`（ADR-0024）。
 
 ## 语言与风格
 
