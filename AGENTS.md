@@ -12,8 +12,9 @@ LDC：一条命令把 Ubuntu/Debian 机器收敛到声明状态（幂等、可�
 
 ## 结构速览
 
-- `configs/` 声明式层（清单与版本钉子；可选包组平铺其中——指名安装、不进断言，ADR-0010） · `scripts/` 编排层 · `dotfiles/` dotfiles 层（ADR-0002；落点渲染拷贝见 ADR-0015，落点映射单一来源在 `scripts/lib/common.sh` 的 `dotfiles_map`）
-- `bootstrap.sh` 唯一入口（`scripts/get.sh` 远程一键引导，转发它）· `validate.sh` 无副作用校验 · `ldc` CLI · `scripts/verify-machine.sh` 机器断言 · `scripts/plan-machine.sh` 干跑预演（只读）· `scripts/audit-machine.sh` 清单准入对账 · `scripts/triage-dotfiles-drift.sh` 落点漂移分流 · `scripts/check-upstream.sh` 参考资源对账 · `scripts/exit-ldc.sh` 退出执行体（`ldc exit`，ADR-0024）
+- `configs/` 声明式层（清单与版本钉子；可选包组平铺其中——指名安装、不进断言，ADR-0010） · `scripts/` 编排层（阶段脚本 install-packages / install-user-tools / install-dotfiles / apply-desktop） · `dotfiles/` dotfiles 层（ADR-0002；落点渲染拷贝见 ADR-0015）
+- **声明表在 `scripts/lib/common.sh`**：安装面（`install-*`）、断言面（verify）、预演面（plan）、退出面（exit）对同一份声明逐项镜像，共读五张表——`dotfiles_map`（落点映射）、`user_tools`（用户级钉子工具）、`core_pkgs`（通用核心清单）、`compat_links`（fd/bat 兼容链接）、`DOCKER_PKGS`。新增声明项只改表，不要在四个脚本里各抄一份；root 阶段完成度只有 `root_stage_report` 一个判定源（verify 与 `ldc status` / bootstrap 交接核销同读）
+- `bootstrap.sh` 唯一入口（`scripts/get.sh` 远程一键引导，转发它）· `validate.sh` 无副作用校验（bootstrap 第 2 阶段只跑 `--preflight`：语法 + 清单格式；shellcheck 与机制自测归 pre-commit / CI，ADR-0027）· `ldc` CLI · `scripts/verify-machine.sh` 机器断言 · `scripts/plan-machine.sh` 干跑预演（只读）· `scripts/audit-machine.sh` 清单准入对账 · `scripts/triage-dotfiles-drift.sh` 落点漂移分流 · `scripts/check-upstream.sh` 参考资源对账 · `scripts/exit-ldc.sh` 退出执行体（`ldc exit`，ADR-0024）
 - `CONTRIBUTING.md` 对外贡献指南 · `docs/dev-standard.md` 内部开发规范（双仓同源，主作者位 LDC，ADR-0012） · `docs/changelog-standard.md` CHANGELOG 格式规范（Keep a Changelog 2.0.0 中文化改造版，双仓同源，主作者位 LDC）
 
 ## 姊妹仓库 WDC 统筹（ADR-0007）
@@ -32,7 +33,7 @@ LDC 与 WDC 同主人关联项目，改动需跨仓库统筹：
 4. **dotfiles 落点是模板的渲染拷贝**（ADR-0015，2026-10-25 反转原「符号链接」条款）：机器与仓库只在 bootstrap 收敛时耦合——落点漂移=机器侧直改落点或模板未重渲染；verify 内容断言暴露、triage 分流（吸收=落点回写模板并显式暂存 / 还原=自模板重渲染）；覆盖落点前必备份 `.bak`（绝不静默丢弃机器侧内容）；改模板须重跑 bootstrap / ldc sync 才生效
 5. **不替用户做首次 commit**：身份未填时提交会造出占位作者污染历史；交接命令见 README/AGENTS 惯例
 6. **install-packages.sh 必须可独立 `sudo bash` 运行**（ADR-0004 交接命令依赖此性质）
-7. **exit 码语义**：0 就绪 / 1 失败 / 2 有待办手工步骤——`ldc status` 与 CI 依赖此约定
+7. **exit 码语义**：0 就绪 / 1 失败 / 2 有待办手工步骤——`ldc status` 与 CI 依赖此约定；不适用不是待办（非桌面机器的桌面域记 SKIP，ADR-0025）
 8. **架构适配单点**（ADR-0006）：新增二进制下载一律经 `ldc_arch()` 取资产段（amd64/arm64），勿散落 `uname -m` 判断；CI 双发行版×双架构冒烟矩阵是承诺的验证面
 9. **daemon.json 只做受保护合并**（ADR-0009）：jq 递归合并，声明叶键胜出、机器自有键保留，绝不整文件接管、绝不自动重启 docker
 10. **可选包组不进断言面**（ADR-0010）：通用核心之外的清单（configs/ 下 base-linux/cli-tools/desktop-apps 以外的 .pkg）只经 install-packages.sh 显式指名安装，装没装由 dpkg 记账——不进 verify / root_stage_complete，不建激活文件、不做交互选择
@@ -41,15 +42,15 @@ LDC 与 WDC 同主人关联项目，改动需跨仓库统筹：
 ## 修改后的自查
 
 ```bash
-bash validate.sh                      # bash -n + shellcheck（如在）+ 清单格式
+bash validate.sh                      # bash -n + shellcheck（如在）+ 清单格式 + 机制自测（开发面全量）
 bash scripts/verify-machine.sh --quick # 本机断言（只读）
-bash scripts/plan-machine.sh           # 干跑预演（只读）——改安装面后看投影是否符合预期
+bash scripts/plan-machine.sh           # 干跑预演（只读）——改安装面后看投影是否符合预期：已收敛机器上必须零「将变更」
 ```
 
 交付涉及提权/桌面/身份时，如实报告待办，不要把 SKIP/PENDING 说成 OK。
 
 ## 已知坑
 
-1. **仓库缺席 → 系统配置死链失联**（2026-10-25 定性；**同日经 ADR-0015 渲染拷贝根治**，本条降级为历史档案）：原失效面（v0.5 及以前的符号链接形态，实录自 WDC 侧同构事故，其条目见 WDC docs/agents/collaboration.md 坑15）：`~/dev/ldc` 被删则 `~/.gitconfig` / `~/.bashrc` / `~/.config/starship.toml` 三条符号链接全变死链——git 一切命令 fatal（死链挡 clone 本身，exit 128），bash/starship 静默降级。渲染拷贝后仓库缺席仅影响 `ldc` CLI 自身（自描述报错带恢复指引），git/bash/starship/VSCode 全部照常。历史恢复配方：`rm -f ~/.gitconfig` → clone 仓库 → `bash bootstrap.sh` 重渲染 → `bash scripts/verify-machine.sh --quick` 验收。
+1. **仓库缺席不再影响系统配置**（历史档案，2026-10-25 经 ADR-0015 根治）：v0.5 及以前落点是符号链接，仓库被删即 `~/.gitconfig` / `~/.bashrc` / `~/.config/starship.toml` 三条死链，git 一切命令 fatal。改渲染拷贝后仓库缺席只影响 `ldc` CLI 自身（自描述报错带恢复指引：重新 clone → `bash bootstrap.sh` 重渲染 → verify 验收）。
 
 2. **Windows 侧经 `\\wsl.localhost` 的写操作会剥 Linux 执行位**（2026-11-14 实录：一轮跨侧会话后仓库 12 个 755 文件全变 644——含 `.githooks/pre-commit`，而 git 对不可执行钩子**静默跳过**，把关失守无任何报错；UNC 路径下调用的还是 Windows git，mode 语义与路径分隔符均不可靠）。修复配方（发行版内执行）：`git ls-files -s | awk '$1=="100755"{print $4}' | xargs chmod 755`。规避：LDC 侧 git 提交一律在发行版内跑（`wsl.exe -- bash -c 'cd ~/dev/ldc && git …'`）；agent 经 UNC 写过文件后必查 `git diff` 的 `old mode/new mode` 行——同一实录里单文件 chmod 修复曾漏扫全仓（首报仅 2 文件、实发 12 文件）。

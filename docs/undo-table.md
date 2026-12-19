@@ -28,7 +28,6 @@ rm -f ~/.local/bin/uv ~/.local/bin/uvx ~/.local/bin/mise ~/.local/bin/starship ~
 |---|---|
 | `~/.bashrc` / `~/.gitconfig` / `~/.config/starship.toml` | 有 `.bak`（首次渲染前原文件）还原之；无则删（LDC 创建） |
 | `~/.local/bin/ldc` | 删（符号链接） |
-| VSCode settings/keybindings（desktop 形态） | 已随 ADR-0023 让位原生设置同步——账号态，不处置 |
 
 ## 桌面域 gsettings（desktop.gsettings 声明面）
 
@@ -55,6 +54,6 @@ VSCode / Chrome 的用户配置与 rime 词库（`~/.config/ibus/rime`）属机�
 ## Docker / 状态 / 不碰面
 
 - **Docker 引擎**：不代跑（ADR-0024）——`sudo apt-get remove docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin`（安装面同列五件）+ 官方源两件（`/etc/apt/sources.list.d/docker.list`、`/etc/apt/keyrings/docker.gpg`——本仓写入面，ADR-0019；在位才删）；卷/镜像保留于 `/var/lib/docker`
-- **状态**：`~/.local/state/ldc/`（渲染+收敛账本）、`~/.ldc` 指针、`~/.config/ldc/env.sh`（事实文件；`--keep-tools` 不删——bashrc 落点仍在位）——删
+- **状态**：`~/.local/state/ldc/`（渲染账本）、`~/.ldc` 指针——删。（ADR-0026 之前收敛过的存量机可能另有孤儿文件 `~/.config/ldc/env.sh` 与 `~/.local/state/ldc/converged`：已无人读写，随手删即可）
 - **可选包组**（media-doc / etckeeper）：指名装属自管，不在退出面
 - **NF 字体**（`~/.local/share/fonts/JetBrainsMono-NF`）：共享资源不卸（对齐 WDC 红线）

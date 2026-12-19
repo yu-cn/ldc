@@ -33,9 +33,9 @@ git clone https://github.com/yu-cn/ldc.git ldc && cd ldc
 bash bootstrap.sh
 ```
 
-fork 改造成自己环境的用户在引导命令前设 `LDC_REPO` 指向自己的仓库（`LDC_REPO=https://github.com/<你>/ldc.git curl -fsSL https://raw.githubusercontent.com/yu-cn/ldc/main/scripts/get.sh | bash`，同样一条命令），或把手动路径的 clone 地址换成你的仓库——`ldc sync` 跟随你 clone 的远端；直接使用者保持上面的地址，`ldc sync` 一键跟进上游演进。
+fork 改造成自己环境的用户在引导命令前设 `LDC_REPO` 指向自己的仓库（`LDC_REPO=https://github.com/<你>/ldc.git curl -fsSL https://raw.githubusercontent.com/yu-cn/ldc/main/scripts/get.sh | bash`，同样一条命令），或把手动路径的 clone 地址换成你的仓库——`ldc sync` 跟随你 clone 的远端；直接使用者保持上面的地址，`ldc sync` 拉取并收敛到最新声明。
 
-七阶段：预检 → 无副作用校验 → root 阶段 → user 工具 → 桌面 → dotfiles → 汇总，全程日志落 `logs/bootstrap-<时间戳>.log`。重跑幂等：已就位的全部跳过。收敛完成后验收：`bash scripts/verify-machine.sh`（全绿即与声明一致）。
+七阶段：预检 → 声明预检（语法 + 清单格式）→ root 阶段 → user 工具 → 桌面 → dotfiles → 汇总，全程日志落 `logs/bootstrap-<时间戳>.log`。重跑幂等：已就位的全部跳过。收敛完成后验收：`bash scripts/verify-machine.sh`（全绿即与声明一致）。
 
 **sudo 需密码的机器**（服务器常态）：bootstrap 不打断、不静默——root 阶段留待交接，末尾打印单条命令：
 
@@ -43,7 +43,7 @@ fork 改造成自己环境的用户在引导命令前设 `LDC_REPO` 指向自己
 cd <repo> && sudo bash scripts/install-packages.sh
 ```
 
-退出码：`0` 全部就绪 · `1` 有失败 · `2` 有待办手工步骤（root 交接 / `~/.gitidentity` 未填 / 桌面待登录重跑）。
+退出码：`0` 全部就绪 · `1` 有失败 · `2` 有待办手工步骤（root 交接 / `~/.gitidentity` 未填 / 桌面机器待登录重跑）。没有桌面栈的机器（WSL / 服务器 / 容器）不产生桌面待办，全部就位即退 0。
 
 <details>
 <summary><strong>首次运行你需要配合的四件事</strong></summary>
@@ -77,7 +77,7 @@ starship 提示符 · lazygit · JetBrainsMono NF 字体（仅桌面栈机器）
 VSCode 本体（packages.microsoft.com 源；扩展/设置/键位走 VSCode 原生设置同步——账号态，登录即回，ADR-0023）+ Chrome（dl.google.com 源）+ ibus-rime——双架构对称（两家厂商源均有 arm64/amd64）
 
 **dotfiles**（[dotfiles/](dotfiles/)，渲染拷贝安装（[ADR-0015](docs/adr/0015-copy-render-not-symlink.md)），覆盖前备份 `*.bak`）
-bashrc（历史/别名/fzf/zoxide/starship + 工具布局事实 [env.sh](scripts/install-user-tools.sh) + 末尾 `.bashrc.local` 机器自留地）· gitconfig（delta / rerere / zdiff3；身份经 `~/.gitidentity` 每机本地提供）· starship.toml
+bashrc（历史/别名/fzf/zoxide/starship + 末尾 `.bashrc.local` 机器自留地）· gitconfig（delta / rerere / zdiff3；身份经 `~/.gitidentity` 每机本地提供）· starship.toml
 
 </details>
 
@@ -89,11 +89,12 @@ bashrc（历史/别名/fzf/zoxide/starship + 工具布局事实 [env.sh](scripts
 |---|---|
 | `ldc` | 只读快照（裸命令默认，秒级）：远端差距 / dotfiles 漂移 / 身份 / root 阶段 / 最近 bootstrap；`--json` 单行机器可读出口 |
 | `ldc plan` | 干跑预演（只读零变更）：重跑收敛会做什么——更新/回归前的推荐步骤（ADR-0022：漂移积累越久，单次回归覆盖面越大） |
-| `ldc sync [--full]` | 手动更新/回归入口（fetch → pull --ff-only → bootstrap → verify 全量；已收敛且声明未变走快速路径仅 quick 断言（[ADR-0021](docs/adr/0021-convergence-ledger-fast-path.md)），`--full` 强制全量；ADR-0022） |
+| `ldc sync` | 手动更新/回归入口（fetch → pull --ff-only → bootstrap → verify 全量，恒全量；ADR-0022） |
 | `ldc verify [--full]` / `ldc audit` | 机器断言（默认 --quick）/ 清单准入对账（自装未声明 / 已声明未装，只读） |
 | `ldc triage` / `ldc log` / `ldc help` | dotfiles 落点漂移分流 / 最近日志尾部 / 帮助与版本（子命令后接 `-h` 出该命令详解；Tab 补全词表解析自脚本单一来源） |
-| `bash bootstrap.sh` | 完整收敛（更新/回归的显式重跑入口） |
-| `bash validate.sh` | 只做无副作用校验（bash -n + shellcheck + 清单格式） |
+| `ldc exit [--yes] [--keep-tools]` | 退出 LDC：默认预演，`--yes` 执行；声明面全退、数据面不动（[ADR-0024](docs/adr/0024-ldc-exit.md)），`--keep-tools` 只删机器状态 |
+| `bash bootstrap.sh` | 完整收敛（更新/回归的显式重跑入口）——以普通用户运行；`sudo bash bootstrap.sh` 会被拒绝（user 阶段会装进 `/root`） |
+| `bash validate.sh` | 只做无副作用校验（bash -n + shellcheck + 清单格式与机制自测） |
 | `bash scripts/verify-machine.sh [--quick]` | 机器断言的脚本直跑形态 |
 
 ## 各层职责（ADR-0002）
@@ -101,8 +102,10 @@ bashrc（历史/别名/fzf/zoxide/starship + 工具布局事实 [env.sh](scripts
 ```
 configs/    声明式层：包清单（base-linux / cli-tools / 可选包组）· gsettings 清单 · 版本钉子
 scripts/    编排层：bootstrap 各阶段、CLI、断言、预演、漂移分流
-dotfiles/   dotfiles 层：linux / shared 两处，渲染拷贝安装（覆盖前备份 *.bak，ADR-0015）
+dotfiles/   dotfiles 层：linux（Linux 专属）/ shared（与 WDC 同款的平台无关模板），渲染拷贝安装（覆盖前备份 *.bak，ADR-0015）
 ```
+
+安装面（`install-*`）、断言面（`verify`）、预演面（`plan`）、退出面（`exit`）对同一份声明逐项镜像，共读 `scripts/lib/common.sh` 里的声明表（落点映射、用户级工具表、通用核心清单、兼容链接表）——新增声明项只改表。
 
 - git 身份不入仓库：模板 include 每机本地的 `~/.gitidentity`
 - Node 全权归 **mise**（钉 [configs/mise-version](configs/mise-version)），Python 全权归 **uv**（钉 [configs/uv-version](configs/uv-version)）；机器已有运行时管理器（nvm 等）属自留地，共存不卸
@@ -119,7 +122,7 @@ dotfiles/   dotfiles 层：linux / shared 两处，渲染拷贝安装（覆盖�
 
 - 词汇表：[GLOSSARY.md](GLOSSARY.md) · 决策：[docs/adr/](docs/adr/) · 面向 agent 的红线：[AGENTS.md](AGENTS.md) · 更新日志：[CHANGELOG.md](CHANGELOG.md)（Keep a Changelog）
 - 首屏演示由 [docs/demo.cast](docs/demo.cast)（asciinema v2 录播，真实命令输出脱敏生成）经 [agg](https://github.com/asciinema/agg) 转 GIF 嵌入——`asciinema play docs/demo.cast` 可原速回放
-- 工单与规格：`.scratch/`（作者的本地 markdown 工单流）
+- 工单与规格：`.scratch/`（作者的过程档案——工单即档案，非规范；规范以 AGENTS / ADR / dev-standard 为准）
 
 ## 许可证
 
