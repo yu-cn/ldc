@@ -39,7 +39,7 @@
 - 本地容器（ubuntu:24.04，root 内联路径；fresh-container smoke 腿各步脚本自工作流 YAML 取出原文、按 CI 对容器任务的口径 `sh -e` 执行——CI 日志的 shell 行实证容器任务默认是 `sh -e {0}` 而非 bash）：bootstrap 退 0 且 docker 域无 `LDC_SKIP_DOCKER` 自跳；verify 退 0；只读面冒烟步骤退 0——plan 零「将变更」、`ldc status --json` 合法、audit 跑完两方向且 gh 不在「自装未声明」候选、triage 零漂移退 0 且制造一处漂移后经伪终端迭代到漂移项（`.bashrc` 还原后与模板逐字节一致）；sudo 守卫步骤退 0；`ldc exit --yes` 按工具表卸五件二进制、还原 `.bak`；重装时四个钉子真实下载通过 sha256；二遍零 CHANGED。
 - exit 记账（ADR-0028）的容器验证：首装后账本 21 行、属主 root、权限 644，前置步骤装的 git / curl / ca-certificates 不在册；退出腿 rc=0——在册的 21 个包与 gh 全卸，三个先于 LDC 在装的包仍在装，账本与 `/var/lib/ldc` 清掉；重装后重新入册；存量机形态（删账本后预演）带「不代卸」提示且零变更。`--keep-tools` 保留账本与工具、只清状态——另以伪账本的小容器单验两支（全环脚本的第 9 段把「第 8 段已删账本」误判为失败，属测试脚本问题）。
 - 容器内另跑 `validate.sh` 全量，对的是旧版工具链（mawk 1.3.4 / grep 3.11 / sed 4.9 / shellcheck 0.9.0）：首跑暴露 0.9.0 对 `root_handoff_cmd` 报 SC2120——本批把完成度判定收进 `root_stage_report` 后 `common.sh` 内多了一个无参调用；按 `ldc_arch` 先例定点 disable，旧版 shellcheck 全仓 16 个文件复验通过（本机 0.11 不报，只在 apt 版上现形）。
-- CI：fresh-container 新增段与退出腿的记账断言待推送后手动触发验证；debian:13 腿与 arm64 腿本地未跑。
+- CI：fresh-container 手动触发 [run 50460253407](https://github.com/yu-cn/ldc/actions/runs/50460253407)（564b90f）五个 job 全绿——ubuntu-24.04 / debian-13 × amd64 / arm64 四条 smoke 腿 + handoff 腿；只读面冒烟、sudo 守卫、退出腿的记账断言在四条腿上全部首次在 GitHub 上通过（本地只跑过 ubuntu:24.04 amd64）。validate 在 564b90f（run 50460187348）与 eda9f20（run 50460491455）全绿。
 
 ## 跨仓待办（ADR-0007 统筹）
 

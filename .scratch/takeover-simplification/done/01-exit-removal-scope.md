@@ -33,4 +33,4 @@ README 的表述「apt + dpkg 账本——安装即记账、卸载面可机械�
   2. fresh-container 退出腿的 gh 断言行在主体批次改写时被敲成 `}`（应为 `fi`）——YAML 解析、肉眼审阅都不报，把工作流步骤脚本原文交给 shell 执行才现形。
 - 验证锚点（2026-12-19，本地 ubuntu:24.04 容器；fresh-container smoke 腿各步脚本自工作流 YAML 取出原文、按 CI 对容器任务的口径 `sh -e` 执行）：首装后账本 21 行、属主 root、权限 644，git / curl / ca-certificates（前置步骤装的）不在册；退出腿 rc=0——在册的 21 个包与 gh 全卸，三个先于 LDC 在装的包仍在装，账本与 `/var/lib/ldc` 清掉；重装后重新入册（git 仍不在册）；二遍零 CHANGED。存量机形态（删账本后预演）：带「不代卸」提示、零变更。另以伪账本的小容器单验两支：`--keep-tools --yes` 保留账本 / 工具 / gh 源，只清状态；完整退出清账本与目录、gh 源两件、二进制。
 - 可迁移的教训：工作流 `run` 块的语法错误没有任何门禁拦得住——YAML 解析不查、validate 的受检面也不含 `.yml`。已升级为机械检查：validate 新增「工作流 run 脚本语法自测」（按缩进取块、默认 `sh -n`、`shell: bash` 的按 bash），本次的 `}` 笔误就是它的反向对照。
-- GitHub fresh-container：推送后手动触发，锚点见下一条实录。
+- GitHub 锚点（2026-12-19）：fresh-container [run 50460253407](https://github.com/yu-cn/ldc/actions/runs/50460253407)（workflow_dispatch，564b90f）五个 job 全绿——ubuntu-24.04 / debian-13 × amd64 / arm64 四条 smoke 腿 + handoff 腿。退出腿在四条腿上都只卸在册的包：amd64 的 Ubuntu 腿不代卸 git / curl / ca-certificates，arm64 的 Debian 腿还多一个镜像自带的 bash-completion——账本按「装之前在不在」分流，跨发行版行为一致。validate 在 564b90f（run 50460187348）与 eda9f20（run 50460491455）全绿。
