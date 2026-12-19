@@ -260,6 +260,28 @@ else
     step '声明表自测（user_tools / compat_links）' FAIL "表项与仓库不符：$table_bad"
     fail=$((fail + 1))
 fi
+# 退出面记账自测（ADR-0028）：追加去重且有序、权限全局可读、账本不存在时读出为空且退 0、
+# 在册/不在册分流（声明清单换行分隔——分流须先归一成空格填充串再判成员）。ldc exit 据此判定
+# 「在册的才卸」，存量机（无账本）走不代卸分支
+al_dir=$(mktemp -d)
+al_file="$al_dir/apt-installed"
+al_ok=1
+apt_ledger_add "$al_file" ripgrep fzf || al_ok=0
+apt_ledger_add "$al_file" fzf jq dpkg || al_ok=0
+[ "$(apt_ledger_list "$al_file" | tr '\n' ' ')" = 'dpkg fzf jq ripgrep ' ] || al_ok=0
+[ "$(stat -c %a "$al_file")" = 644 ] || al_ok=0
+[ -z "$(apt_ledger_list "$al_dir/absent")" ] || al_ok=0
+apt_ledger_list "$al_dir/absent" || al_ok=0
+# 分流：dpkg 在册且必在装 → 第一行；bash 必在装但不在册 → 第二行；不存在的包不出现
+[ "$(apt_ledger_split "$al_file" bash dpkg ldc-no-such-pkg)" = "$(printf 'dpkg \nbash ')" ] || al_ok=0
+[ "$(apt_ledger_split "$al_dir/absent" bash dpkg)" = "$(printf '\nbash dpkg ')" ] || al_ok=0
+rm -rf "$al_dir"
+if [ "$al_ok" -eq 1 ]; then
+    step '退出面记账自测（apt_ledger）' OK '追加去重有序 · 全局可读 · 缺账本读空且退 0 · 在册/不在册分流'
+else
+    step '退出面记账自测（apt_ledger）' FAIL '记账读写不符预期'
+    fail=$((fail + 1))
+fi
 # 工作流 run 脚本语法检查：GitHub 把 run 块原文交给 shell 执行，YAML 能解析不代表脚本能跑
 # （2026-12-19 实录：fresh-container 退出腿一行 if 被敲成 }，YAML 解析与肉眼审阅都不报）。
 # 不引入 YAML 解析依赖——只认本仓在用的两种形态：`run: |` 字面块（按缩进取块、去公共缩进）与单行

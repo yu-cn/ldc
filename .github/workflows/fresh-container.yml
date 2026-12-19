@@ -168,6 +168,11 @@ jobs:
           [ ! -e "$HOME/.local/bin/lazygit" ] || { echo "::error::lazygit 未卸"; exit 1; }
           if command -v gh >/dev/null 2>&1; then echo "::error::gh 包未卸"; exit 1; fi
           [ ! -e /etc/apt/sources.list.d/github-cli.list ] || { echo "::error::gh 源行未清"; exit 1; }
+          # apt 面按记账卸载（ADR-0028）：前置步骤装的 git 先于 LDC 在装、不在册——必须仍在位；
+          # LDC 装的 jq 在册——必须已卸；账本随退出清掉
+          command -v git >/dev/null 2>&1 || { echo "::error::先于 LDC 在装的 git 被卸——退出面没有按记账"; exit 1; }
+          if dpkg -s jq >/dev/null 2>&1; then echo "::error::在册的 jq 未卸"; exit 1; fi
+          [ ! -e /var/lib/ldc/apt-installed ] || { echo "::error::apt 账本未清"; exit 1; }
       - name: 退了→装（exit 后重新 bootstrap）
         run: |
           # rc=0 全就绪；rc=2=有待办手工步骤（身份占位待填——LDC 退出码语义，exit 后重装属预期）

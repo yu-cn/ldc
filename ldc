@@ -65,9 +65,10 @@ print_topic_help() {
   清单准入候选：每台机器都要的吸收进 .pkg，仅本机要的属机器自留；②已声明未装——收敛待办
   （root 交接 / install-packages.sh <组>）。这是对账报告不是断言，核销语义在 verify。' ;;
             exit) echo 'ldc exit [--yes] [--keep-tools] — 退出 LDC（ADR-0024，对齐 wdc exit 同构）
-完整退出（默认）：apt 核心域卸载（含 gh；共享资源豁免：libatomic1/fontconfig/curl/wget）+ gh 官方源清理
-+ uv/mise/starship/lazygit 二进制卸载（数据面 runtime/venv/cache 不动）+ dotfiles 落点（.bak 还原/无则删）
-+ 状态删除（渲染账本/指针/ldc 链接）。--keep-tools 只删机器状态，工具与 dotfiles 原样保留。
+完整退出（默认）：apt 面按记账卸载（只卸 root 阶段装上的通用核心包与 gh——先于 LDC 在装的不动，ADR-0028）
++ gh 官方源清理 + uv/mise/starship/lazygit 二进制卸载（数据面 runtime/venv/cache 不动）
++ dotfiles 落点（.bak 还原/无则删）+ 状态删除（渲染账本/指针/ldc 链接/apt 记账）。
+--keep-tools 只删机器状态，工具与 dotfiles 原样保留。
 默认预演（非 tty 自动）——执行加 --yes。
 不代跑：Docker 引擎、桌面应用域 code/Chrome/ibus-rime（均打印指引）、可选包组（自管）、NF 字体（共享资源）。
 幂等，失败重跑。' ;;
@@ -82,7 +83,7 @@ ldc — LDC 开发环境一键工具（裸命令只读快照；仓库在 ~/.ldc 
   ldc audit            清单准入对账（只读）：自装未声明 / 已声明未装
   ldc triage           dotfiles 落点漂移分流（逐文件 吸收/重渲染，交互式）
   ldc exit [--yes] [--keep-tools]
-                       退出 LDC：默认预演；声明面全退、数据面不动（ADR-0024）
+                       退出 LDC：默认预演；LDC 写入面全退、数据面不动，apt 面只卸 LDC 装的（ADR-0024 / 0028）
   ldc log [N]          最近一次 bootstrap 日志尾部（默认 40 行）
   ldc help [命令]      本总览或单命令详解（-h/--help 同义；子命令后接 -h 同理）
   ldc version          版本（-v/--version 同义）

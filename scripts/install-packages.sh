@@ -6,6 +6,8 @@
 # 工单12（承接 WDC 工单41 移交）：root 阶段另含机器形态两件——默认 shell=bash（chsh）、
 #   docker 组免 sudo（root_target_user 判定操作对象）；wsl.conf 整文件归 WDC（ADR-0021）
 # 幂等：已装全部跳过；逐包失败不中断，结尾汇总非零退。容器 root 直跑同样成立（CI 冒烟路径）
+# 退出面记账（ADR-0028）：pkg_install 把本次实际装上的包记进 /var/lib/ldc/apt-installed（先于 LDC 在装的
+#   不记）——ldc exit 只卸在册的；通用核心清单外的在册包（可选包组 / 桌面应用域）exit 照旧不代卸
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/common.sh
@@ -99,6 +101,9 @@ else
         'cli\.github\.com/packages' \
        && apt-get update -qq && apt-get install -y -qq gh >/dev/null; then
         step gh OK '官方 apt 源安装'
+        # gh 不经 pkg_install——退出面账本（ADR-0028）在此入册
+        apt_ledger_add "$(apt_ledger_file)" gh \
+            || step 'apt 记账' INFO '记账失败（/var/lib/ldc 不可写？）——ldc exit 时 apt 面将不代卸，手工撤销见 docs/undo-table.md'
     else
         step gh FAIL '官方源配置/安装失败'
         fail=$((fail + 1))

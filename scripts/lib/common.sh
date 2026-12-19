@@ -224,11 +224,54 @@ core_pkgs() {
 # shellcheck disable=SC2034  # 变量由 source 本文件的 install-packages / audit-machine / exit-ldc 读取（跨文件）
 DOCKER_PKGS='docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin'
 
+# ===== 退出面 apt 记账（ADR-0028）：root 阶段把「LDC 经 apt 实际装上」的包记进机器本地账本，ldc exit 只卸
+# 在册的——dpkg 的手动标记分不清「谁装的」，先于 LDC 在装的底座包（git / ca-certificates …）不能代卸。
+# 账本 root 写、全局可读；路径唯一来源 apt_ledger_file，读写的两个函数显式收路径（自测可换临时路径）=====
+
+apt_ledger_file() { printf '/var/lib/ldc/apt-installed\n'; }
+
+apt_ledger_add() {
+    # apt_ledger_add <账本路径> <包名>… —— 追加去重后原子落盘（tmp + mv）；账本所在目录不存在则建。需 root。
+    local f=$1
+    shift
+    [ "$#" -gt 0 ] || return 0
+    mkdir -p "${f%/*}" 2>/dev/null || return 1
+    { [ -f "$f" ] && cat "$f"; printf '%s\n' "$@"; } | sort -u > "$f.tmp" \
+        && chmod 0644 "$f.tmp" && mv -f "$f.tmp" "$f"
+}
+
+apt_ledger_list() {
+    # apt_ledger_list <账本路径> —— 逐行印出在册包名；账本不存在 = 空输出（存量机，或本就无缺失件）
+    [ -f "$1" ] && cat "$1"
+    return 0
+}
+
+apt_ledger_split() {
+    # apt_ledger_split <账本路径> <包名>… —— 按给定顺序把「当前在装」的包分成两行：第一行在册
+    # （LDC 装的，exit 代卸），第二行不在册（先于 LDC 在装 / 记账前收敛的存量机——只提示）。
+    # 不在装的包不出现。声明清单是换行分隔的，这里统一成空格填充串再判成员（2026-12-19 首版用
+    # case 匹配未经归一的清单串，只有紧随清单其后的 gh 碰巧命中——容器冒烟实录）
+    local recorded p
+    recorded=" $(apt_ledger_list "$1" | tr '\n' ' ')"
+    shift
+    for p in "$@"; do
+        dpkg -s "$p" >/dev/null 2>&1 || continue
+        case "$recorded" in *" $p "*) printf '%s ' "$p" ;; esac
+    done
+    printf '\n'
+    for p in "$@"; do
+        dpkg -s "$p" >/dev/null 2>&1 || continue
+        case "$recorded" in *" $p "*) ;; *) printf '%s ' "$p" ;; esac
+    done
+    printf '\n'
+}
+
 pkg_install() {
     # pkg_install <包名>… —— 包安装薄抽象（决策表：apt 先行，多发行版日后增量加）
     # 幂等：dpkg 已装逐包报 SKIP；缺失件合并为一次 apt 事务（用 apt 自带的依赖解析与事务原子性，
     # 红线 11——不重写包管理）；整批失败退回逐包重试定位元凶。返回失败件数（0 = 全成）。需 root。
-    local pkg rc=0 ver absent=()
+    # 实际装上的包记入退出面账本（ADR-0028）；记账失败不挡安装，只提示——退出时按存量机口径不代卸。
+    local pkg rc=0 ver absent=() installed=()
     if ! have apt-get; then
         log 'ERROR: 未找到 apt-get——LDC v1 仅支持 Ubuntu/Debian（apt 系）'
         return 1
@@ -244,21 +287,27 @@ pkg_install() {
     [ "${#absent[@]}" -gt 0 ] || return 0
     if apt-get install -y -qq "${absent[@]}" >/dev/null 2>&1; then
         for pkg in "${absent[@]}"; do step "$pkg" OK 'apt 安装'; done
-        return 0
+        installed=("${absent[@]}")
+    else
+        # 整批事务失败：退回逐包定位元凶（整批中已装上的件按已装报，不再重复装）
+        step 'apt 事务' INFO "整批安装失败——退回逐包定位（${absent[*]}）"
+        for pkg in "${absent[@]}"; do
+            if dpkg -s "$pkg" >/dev/null 2>&1; then
+                ver=$(dpkg-query -W -f='${Version}' "$pkg" 2>/dev/null)
+                step "$pkg" OK "已装 $ver（整批事务部分成功）"
+                installed+=("$pkg")
+            elif apt-get install -y -qq "$pkg" >/dev/null 2>&1; then
+                step "$pkg" OK 'apt 安装'
+                installed+=("$pkg")
+            else
+                step "$pkg" FAIL 'apt 安装失败'
+                rc=$((rc + 1))
+            fi
+        done
     fi
-    # 整批事务失败：退回逐包定位元凶（整批中已装上的件按已装报，不再重复装）
-    step 'apt 事务' INFO "整批安装失败——退回逐包定位（${absent[*]}）"
-    for pkg in "${absent[@]}"; do
-        if dpkg -s "$pkg" >/dev/null 2>&1; then
-            ver=$(dpkg-query -W -f='${Version}' "$pkg" 2>/dev/null)
-            step "$pkg" OK "已装 $ver（整批事务部分成功）"
-        elif apt-get install -y -qq "$pkg" >/dev/null 2>&1; then
-            step "$pkg" OK 'apt 安装'
-        else
-            step "$pkg" FAIL 'apt 安装失败'
-            rc=$((rc + 1))
-        fi
-    done
+    if [ "${#installed[@]}" -gt 0 ] && ! apt_ledger_add "$(apt_ledger_file)" "${installed[@]}"; then
+        step 'apt 记账' INFO '记账失败（/var/lib/ldc 不可写？）——ldc exit 时 apt 面将不代卸，手工撤销见 docs/undo-table.md'
+    fi
     return "$rc"
 }
 
