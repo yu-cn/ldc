@@ -9,7 +9,23 @@
 
 ## [Unreleased]
 
+### Added
+- bootstrap 拒绝以 sudo 启动（[ADR-0004](docs/adr/0004-root-user-two-phase-and-sudo-handoff.md) 补记）：`sudo bash bootstrap.sh` 此前会把 user 阶段的工具与 dotfiles 装进 `/root`（HOME 被 sudo 重置），真实用户分毫未动且无任何提示；现在 EUID=0 且 `SUDO_USER` 在位即拒绝（exit 1 + 判定行），容器 root 与 root 直登不受影响
+- `validate.sh --preflight` 模式（[ADR-0027](docs/adr/0027-bootstrap-preflight-declarations-only.md)）：bootstrap 第 2 阶段改称「声明预检」，只跑脚本语法与清单格式检查；shellcheck 与机制自测仍由 pre-commit 与 CI 全量执行。效果：无操作收敛的 bootstrap 日志约减四分之一（本机 139 → 106 行），用户机器上的 shellcheck 版本分歧不再可能挡住收敛（`2e6fd69` 实录过的事故类）
+- `ldc plan` 补「默认 shell」投影（root 阶段的 chsh 此前不在预演里）；已就位的项一律报 OK（此前兼容链接、docker 组、hooksPath 报 SKIP，与 plan 自己的口径表不符）
+- verify 与 `ldc status` 的「root 阶段完成度」扩为与安装面逐项镜像（[ADR-0004](docs/adr/0004-root-user-two-phase-and-sudo-handoff.md) 补记）：在包清单、gh、docker 之外另核 daemon 声明键、docker 组、桌面应用清单、fd/bat 兼容链接、默认 shell。存量机影响：预装了 gh / docker 但从未跑过 root 阶段的机器，`ldc status` 此前报「已核销」，现在如实报未完成并给出交接命令
+- CI 冒烟新增只读面与 sudo 守护两段：已收敛机器上 `ldc plan` 必须零「将变更」、`ldc status` 人读与 `--json` 出口可用、`audit-machine.sh` 跑完两个方向且 gh 不被算成「自装未声明」、`triage-dotfiles-drift.sh` 零漂移退 0 且制造一处漂移后分诊循环确实迭代到它（此前 plan / status / audit / triage 从不在 CI 执行）；「以 sudo 启动的守护」应拒绝
+- validate 机制自测新增五项：声明表完整性（`user_tools` / `compat_links` 表项必须与仓库相符）、bootstrap 判定行解析（色码行可匹配）、仓内函数调用完整性（命令位置的函数必须在 `common.sh` 或本脚本内有定义——`common.sh` 是 source 进来的，bash -n 与 shellcheck 都不报未定义函数，函数改名 / 退役后漏改的调用点此前只能靠人工发现）、`ldc help` 总览必须列全命令表、工作流 run 脚本语法（run 块默认按 sh 解析——YAML 能解析不代表脚不能跑）
+
 ### Changed
+- **非桌面机器的桌面域不再记为待办**（[ADR-0025](docs/adr/0025-desktop-domain-na-on-non-desktop.md)）：WSL / 服务器 / 容器上「登录 GNOME 桌面后重跑」是一条永远无法完成的待办，此前 bootstrap 因此常态 exit 2、`ldc sync` 全量路径在 verify 之前就退出。现在这类机器全部就位即退 0，`[LDC_TODO=desktop]` 只在真桌面机器无图形会话时出现（委托契约字面量不变，WDC 侧 exit 0 直通、无需改码）。存量机影响：下次 bootstrap / `ldc sync` 的退出码由 2 变 0，待办行消失
+- **收敛账本与 `ldc sync` 快速路径退役**（[ADR-0026](docs/adr/0026-retire-posture-reversed-mechanisms.md)）：一次性配置姿态下 sync 是罕见的显式动作（ADR-0022），「已收敛则跳过 bootstrap」省下的本就是用户显式要求的回归动作；sync 现恒为 fetch → pull → bootstrap → verify 全量，`--full` 旗标保留为空操作。存量机影响：`~/.local/state/ldc/converged` 残留无害（`ldc exit` 仍整目录清理）
+- **`env.sh` 事实文件退役**（[ADR-0026](docs/adr/0026-retire-posture-reversed-mechanisms.md)）：vp 退役后 `~/.config/ldc/env.sh` 只剩 fzf 两行存在性守卫，这两行直接写进 bashrc 模板（与同文件其余 source 行同款）；install-user-tools 的生成阶段、verify 断言、exit 处置与「事实外置契约自测」一并删除。存量机影响：下次收敛重渲染 bashrc（落点未被手改时不产 `.bak`）；旧的 `env.sh` 成孤儿文件，可手删
+- **`ldc status` 不再提醒「参考资源检查」**（[ADR-0026](docs/adr/0026-retire-posture-reversed-mechanisms.md)）：wsl-comfort 已定性为参考资源而非上游（ADR-0014 补记），终端用户的机器快照不该提醒仓库维护者的检查事务；`check-upstream.sh` 与账本保留，检查节奏归维护者安排
+- 声明表化（内部重构，零行为变更）：安装面 / 断言面 / 预演面 / 退出面共读 `common.sh` 的五张表（`dotfiles_map` / `user_tools` / `core_pkgs` / `compat_links` / `DOCKER_PKGS`）——此前「通用核心清单」在 5 处、「钉子版本检查」在 6 处各抄一份；root 阶段完成度只剩 `root_stage_report` 一个判定源
+- bootstrap 阶段汇总行去重：阶段脚本自带汇总行（可独立运行），`run_stage` 成功时不再重复打印（`[OK] user 工具 - 全部就位` 后紧跟 `[OK] user 工具` 的双行消失）
+- CLI 输出与文档不再使用「T1 / T2」档位代号（[ADR-0024](docs/adr/0024-ldc-exit.md) 修订三）：改称「状态退出 / 完整退出」
+- 历史残留订正（零行为变更）：`ldc help verify` 的「五组断言」订正为六组；ADR-0004 三处误引订正为 wdc 同号 ADR（本仓 ADR-0004 讲 sudo 交接）；ADR-0007 指向已归档工单的断链修正；ADR-0002 / 0005 / 0006 / 0017 补后继决策指针；六份 ADR 标题归一为裸标题；triage 输出的「禁 git add -A」不再称红线（该条属 WDC，本仓规范从未收录）；changelog-standard 引用的「机器对等」词条标明在 wdc GLOSSARY；GLOSSARY 新增 LDC、收敛、声明预检、X 面、声明表、桌面域 / 桌面应用域、桌面栈、判定行八个词条，「渲染」注明为原样拷贝，env.sh 词条随机制退役删除；AGENTS 已知坑1 压缩为一行档案、结构速览补阶段脚本与声明表约定；get.sh 头注释示例 tag 改占位符
 - 历史残留订正（零行为变更）：①dotfiles 模板头对齐渲染拷贝模型（[ADR-0015](docs/adr/0015-copy-render-not-symlink.md)）——starship 模板原仍写「符号链接到位 / 新开终端即生效」；bashrc 模板去除 uv 官方 `curl | sh` 安装器时代的 `~/.local/bin/env` source 行（v0.9.0 改钉子安装后新机不再生成，PATH 由模板自身保证）；存量机下次收敛重渲染这两个落点（落点未被手改时不产 `.bak`）。②`ldc` 帮助与 bootstrap 待办文案补齐 [ADR-0022](docs/adr/0022-oneshot-posture-manual-update-reconverge.md) 改口：`ldc sync` 不再称「日常同步」，git 身份待办不再提示「首次 commit」（对 clone 用户是空操作，且与 triage「勿 git add -A」口径相左）。③VSCode 设置/键位让位（[ADR-0023](docs/adr/0023-vscode-handoff-native-sync.md)）后的残留：移除 install-dotfiles / plan-machine 里指向已删功能的「VSCode 配置渲染」SKIP 行，写穿举例去掉 VSCode。④过时表述订正——README「无 systemd 的 WSL 建议 `LDC_SKIP_DOCKER=1`」（`docker_skipped()` 已自跳）、README 手抄钉值改指 `configs/*-version`、install-packages.sh 头注释仍列 wsl.conf（已归 WDC）、字体与桌面应用域门禁表述仍写「仅 gsettings 机器」、调研笔记补「参考资源非上游」措辞说明
 - VSCode 让位后的 SKIP 留痕行退役（[ADR-0023](docs/adr/0023-vscode-handoff-native-sync.md) 修订）：install-user-tools 的「VSCode 扩展」空阶段、plan-machine 与 verify-machine 各一行留痕一并移除——「登录 VSCode 开启同步」的提示已由 README 与升级指引承载，每次收敛 / 预演 / 断言仍打印指向不存在功能的 SKIP 行只剩噪声；validate 去掉针对已退役 vp 的路径防回潮守卫。同批文档卫生：ADR-0003 / 0006 / 0008 / 0011 补后继决策指针，两份 ADR-0021 加编号消歧说明，AGENTS.md 补齐 1.0.0 承诺面（一次性配置姿态、`ldc exit`、结构速览五个脚本、委托契约字面量），参考资源对账补检并记账（与基线一致，`ldc status` 的 30 天提醒清零）
 - 收尾订正（不扩退出面）：`ldc exit` 把 desktop-apps 写成「可选包组（自管）」系归类有误——它是 ADR-0008 的桌面应用域（桌面栈机器 bootstrap 自动装、verify 断言），[ADR-0024](docs/adr/0024-ldc-exit.md) 修订二裁定**维持不代卸**，理由改述为与 Docker 引擎同类的「用户直接在用，指路不代跑」：`exit` 落点处置段补一行指引（仅桌面栈机器打印），undo 表补「桌面应用域」手工撤销一节（含两家厂商源两件）、Docker 条目补全为安装面同列五件 + 官方源两件；`ldc help exit`、GLOSSARY 同步改口。[ADR-0016](docs/adr/0016-vp-retire-mise-takeover.md) 补 vp 迁移豁免的保留条件（机主确认无 v0.8.0 及更早的存量机后同批删除）；dev-standard §2 跨仓引用示例的旧哈希更正（438f77c→368f74d，迁移后等价提交；WDC 拷贝已同步，wdc 331a502）
@@ -17,11 +33,22 @@
 - 双仓同源文档对齐 wdc legacy-debt 批（主作者位在本仓，先改此处、wdc 拷贝同批同步；裁定与证据见 wdc 工单08 / 工单10）：dev-standard §1 的 WDC scope 词表对齐实际用法——已退役的 `upstream` / `fonts` 除名，补登记实际在用的 `get` / `verify` / `exit` / `clean-legacy` / `changelog` / `scratch`（`scratch` 是 wdc 第二常用的 scope，36 次；此前 327 条提交里 22 个用过的 scope 未登记），括注补「退役组件同批除名」；本仓词表未动。cli-parity `exit` 行 wdc 侧描述跟上实现：`-WithWsl` 对 wsl.conf 两声明键自 wdc 373cc37 起保护摘除，不再「只指路」，「平台层半档」改「平台层还原」。零行为变更
 - dev-standard §1 的 LDC scope 词表对齐实际用法（wdc 工单11 实录注明「LDC 自己的词表是否同有漂移未核」，本条补核；判据同 WDC 侧——实际在用且落点组件在位才登记）：133 条提交里 5 个在用的 scope 未登记，补登记 `scratch`（9 次）、`changelog`（9 次）、`cli-parity`（4 次）、`exit`（2 次，`scripts/exit-ldc.sh` 在位）、`demo`（2 次，`docs/demo.*`）；一次性与特定批次的 9 个（`1.0.0` / `upstream` / `scripts` / `release` / `posture` / `governance` / `docs` / `dev-standard` / `bashrc`）不追认，历史不回改；已登记的 17 个均在用、无退役残留。零行为变更；wdc 拷贝同批同步
 
+### Deprecated
+- `ldc sync --full`：sync 已恒全量，旗标保留为空操作并打印提示（[ADR-0026](docs/adr/0026-retire-posture-reversed-mechanisms.md)）；下个 MAJOR 移除
+- `ldc status --json` 的 `upstream_check` 键：恒 `null`（判定逻辑随参考资源提醒退役）；下个 MAJOR 移除
+
+### Removed
+- `dotfiles_map` 的「生效门」列与按机器形态过滤的 `dotfiles_map_entries`：最后一个 `desktop` 门条目随 ADR-0023 修订删除，机制已无使用者
+- CI 冒烟注入的 `LDC_SKIP_DOCKER=1`：容器无 systemd，`docker_skipped()` 自跳（WDC 包装层早已不再注入）；变量本身保留为不想要 docker 的机器的外部覆盖
+
 ### Fixed
 
+- 终端启动 bootstrap 时判定行带色码写进日志、`ldc status` 抓取落空：`common.sh` 在管道之前 source，`[ -t 1 ]` 为真，bootstrap 自身的状态行带 ANSI 落盘，而行首锚定的抓取正则对它全部不匹配（CI 与 agent 会话是非 tty，故从未暴露）。bootstrap 改在 source 时重定向 stdout（日志恒素净），`ldc status` 抓取前先剥色码
+- `ldc help` 总览漏列 `ldc exit`（`ldc help exit` 详解在，总览没有）；validate 新增自测防再漏
+- CHANGELOG 0.11.0 条目「dev-standard §46」为笔误，订正为 §5（文件只有 8 节）
 - validate.sh 执行位补回：e8fb90f（1.0.0 收节批）提交时丢 +x（100755→100644），CI fresh checkout 直接 Permission denied（exit 126）自该批起连红（磁盘副本亦无 +x，本地调用未走执行位故未察觉）
 - `ldc plan` 的 docker 投影与安装面同口径：跳过判定接入 `docker_skipped()`（单一来源；原只看 `LDC_SKIP_DOCKER=1` 与 `have docker`）——无 systemd 的机器（如未启用 systemd 的 WSL）上原报「将配置官方 apt 源并安装」，bootstrap 实际跳过；`ldc plan` 已是回归前推荐步骤（ADR-0022），该偏差会误导回归前的判读
-- `ldc exit` T2 退出面补齐三处遗漏（[ADR-0024](docs/adr/0024-ldc-exit.md) 修订，对齐「声明面全退」原则）：lazygit 二进制原漏列未卸；gh 只删 apt 源行、不卸包（留下无源的孤儿包）——现随 apt 核心域卸载，源行与 keyring 一并清理；`~/.config/ldc/env.sh` 事实文件随状态删除（`--keep-tools` 不删）。fresh-container 退出腿相应加四条声明面断言
+- `ldc exit` 完整退出面补齐三处遗漏（[ADR-0024](docs/adr/0024-ldc-exit.md) 修订，对齐「声明面全退」原则）：lazygit 二进制原漏列未卸；gh 只删 apt 源行、不卸包（留下无源的孤儿包）——现随 apt 核心域卸载，源行与 keyring 一并清理；`~/.config/ldc/env.sh` 事实文件随状态删除（`--keep-tools` 不删；该文件其后随 [ADR-0026](docs/adr/0026-retire-posture-reversed-mechanisms.md) 整体退役，见 Changed）。fresh-container 退出腿相应加声明面断言
 - CI 冒烟前置步骤的 apt 安装带退避重试：2026-11-30 定时 `fresh-container` 假红——handoff 与 ubuntu-24.04-amd64 两腿在前置步骤同时 `Unable to locate package git`，实因 runner 侧连不上 `archive.ubuntu.com`（索引拉取超时），与代码无关，原一次失败即整腿红。现三次尝试（间隔 20 / 40 秒），持续不通仍按原样失败
 
 ## [1.0.0] - 2026-11-22
@@ -90,7 +117,7 @@
 ### Changed
 - 承接 WDC 移交三件（[ADR-0007](docs/adr/0007-wdc-ldc-coordination.md) 补记，联动 [wdc 工单41](https://github.com/yu-cn/wdc)「边界最小核心化」，工单12）——`install-packages.sh` 新增「机器形态」段：默认 shell=bash（幂等 chsh）、wsl.conf systemd=true（is_wsl 门控）、docker 组 usermod 归位（`root_target_user()` = SUDO_USER ?: LDC_USER，root 直调缺 SUDO_USER 由 LDC_USER 契约补）；`docker_skipped()` 单一来源（LDC_SKIP_DOCKER=1 外部覆盖优先、无 systemd 中间态自跳）四处换面同口径——原 WDC wrapper 的透传判定退役；verify 五组扩六组（默认 shell=bash 全形态、systemd 生效 is_wsl 门控，承接 WDC probe.sh 两键）
 - bashrc Ctrl-T 加 bat 右侧实时预览（FZF_CTRL_T_OPTS，对齐 wdc pwsh 侧 cc46108；fd/bat 任一缺席不设）；`configs/cli-tools.pkg` 移除 tree（eza lt 完全覆盖，已装机残留按「只装不删」留存）；apt 索引 24h 内已更新（lists mtime 本地判定）则跳过（工单12 顺手项）
-- dev-standard §46 补澄清句：同号同日仅限联动变更——无契约联动的批次不追齐版本号（v0.10.0 锚点回看：wdc 功能批 × 本仓治理批零交集仍同号同日，属过度执行；工单41 定澄清）
+- dev-standard §5 补澄清句：同号同日仅限联动变更——无契约联动的批次不追齐版本号（v0.10.0 锚点回看：wdc 功能批 × 本仓治理批零交集仍同号同日，属过度执行；工单41 定澄清）
 - WSL 便利垫片补全（[ADR-0017](docs/adr/0017-languages-surface-consolidation.md) 补遗，真机 wsl-comfort 残留排查驱动）：open 垫片对存在路径经 wslpath 转 Windows 形式（收编上游同名 shim 实现，原漏收）；补 xdg-open→open 探测门控委托（WSL 无 xdg-utils，`gh --web` 一类调用不再断链）——wsl-comfort 时代 `~/bin` 六 shim（pbcopy/pbpaste/open/xdg-open/fd/bat）确认由声明面接管
 - CHANGELOG.md 升级 Keep a Changelog 2.0.0 并落地中文化改造版规范（docs/changelog-standard.md，本仓主笔、双仓同源）：版本节连字符归一、破坏性条目改 `Breaking:` 标记、节内六类型 canonical 序、修复 Unreleased compare 链陈旧；dev-standard-guard 同源守护扩展至 changelog-standard.md
 - `.gitignore` 补全防误添加面：ZCode 工具工作区（`.v2c/`、`.video_agent/`、`.zcode/`）、退役面 `/HANDOFF.md` 防回流（f5a8610 退役）、`*.bak` 与编辑器/跨系统垃圾（`.vscode/`、`.idea/`、swap、`.DS_Store`、`Thumbs.db`、`desktop.ini`）、`__pycache__/`——`logs/`（bootstrap 每跑落一份日志）沿用既有忽略；`docs/demo.cast`（录制源）与 `*.gif` 为有意入库资产，保持不忽略
