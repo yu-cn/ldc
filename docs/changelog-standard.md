@@ -1,6 +1,6 @@
 # CHANGELOG 格式规范——Keep a Changelog 2.0.0 中文化改造版
 
-> 基于规范原文：[Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)（官方简体中文译本尚无 2.0，[zh-CN/2.0.0](https://keepachangelog.com/zh-CN/2.0.0/) 为占位页）。本改造不逐句直译：取规范骨架为法条，按本项目「散文中文、标识符与既定格式英文」的语言传统（dev-standard §7、GLOSSARY「机器对等」）适配术语与工作流。**双仓同源拷贝，主作者位在 LDC**（统筹同 [dev-standard.md](dev-standard.md)）；WDC 侧拷贝由 dev-standard-guard 工作流同批守护。
+> 基于规范原文：[Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)（官方简体中文译本尚无 2.0，[zh-CN/2.0.0](https://keepachangelog.com/zh-CN/2.0.0/) 为占位页）。本改造不逐句直译：取规范骨架为法条，按本项目「散文中文、标识符与既定格式英文」的语言传统（dev-standard §7、「机器对等」词条——见 wdc GLOSSARY）适配术语与工作流。**双仓同源拷贝，主作者位在 LDC**（统筹同 [dev-standard.md](dev-standard.md)）；WDC 侧拷贝由 dev-standard-guard 工作流同批守护。
 
 ## 1. 总则
 
