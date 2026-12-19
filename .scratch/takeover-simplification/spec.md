@@ -24,6 +24,7 @@
 | `dotfiles_map` 去生效门列；CI 去冗余 `LDC_SKIP_DOCKER`，只读面冒烟补 plan / status / audit / triage（含漂移路径），补 sudo 守护腿 | `common.sh` / `fresh-container.yml` | — |
 | `ldc exit` 的 apt 面按记账卸载：只卸 root 阶段实际装上的包，先于 LDC 在装的不代卸（[工单 01](done/01-exit-removal-scope.md)） | `common.sh` / `install-packages.sh` / `exit-ldc.sh` / `validate.sh` / `fresh-container.yml` | [0028](../../docs/adr/0028-exit-apt-surface-by-install-ledger.md)（ADR-0024 修订四） |
 | 文档订正：ADR 误引与断链、六份标题归一、GLOSSARY 补八个词条、AGENTS 坑1 压缩、triage「红线」措辞 | 各文档 | — |
+| README 首屏演示重录：三段对齐落地后的真实输出（推送后录——仓库行须真实为「与 origin/main 一致」）；实录在 ldc-1.0.0-research 工单 03 | `docs/demo.cast` / `docs/demo.gif` | — |
 | LDC 缩写展开：Linux Developer Config（对齐 WDC README 首行的 Windows Developer Config——评估时全仓与 WDC 都从未展开过，不臆造；主人指示「都做了吧」后按同构命名定案） | README / GLOSSARY / AGENTS | — |
 
 ## 已评估、本批不做
@@ -31,7 +32,6 @@
 - **`configs/desktop.gsettings` 改名 `gnome.gsettings`**：1.0.0 起 SemVer 完整生效，清单文件改名对 fork 维护者属破坏性变更，收益（与 `desktop-apps.pkg` 区分）不抵——改以 GLOSSARY 与 `common.sh` 注释说明两域的对应关系。
 - **`suggest_cmd` 的莱文斯坦距离**：cli-parity 契约「唯一前缀命中优先，再看编辑距离 ≤2」绑定的双仓 UX 约定，单侧删除即破坏 parity；留着。
 - **存量机的一次性清理**（删旧的 `env.sh` / `converged`）：都是无害孤儿文件，不值得为它们加一段迁移代码；undo 表注明可手删。
-- **README 首屏演示重录**（发布前待办）：`docs/demo.cast` 仍是改造前的输出——`ldc status` 含已退役的「参考资源检查」行，exit 预演含 `env.sh` 与 T2 代号。README 称它为「真实命令输出脱敏生成」，发布前须按「文档」一节的配方重录；落地批的本机没有这两个工具，且脱敏要人工过目。
 
 ## 验证锚点
 
