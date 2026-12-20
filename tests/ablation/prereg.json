@@ -1,0 +1,48 @@
+{
+  "registered_before_runs": true,
+  "scale": {"min": 0, "max": 10},
+  "composite": {
+    "formula": "0.6*probe_score + 0.4*judge_score",
+    "probe_weight": 0.6,
+    "judge_weight": 0.4,
+    "probe_score_range": [0, 10],
+    "judge_score_range": [0, 10]
+  },
+  "design": {
+    "tasks": ["T1", "T2"],
+    "conditions": ["A", "B", "C"],
+    "replicate_count": 3,
+    "replicates_per_condition_per_task": 3,
+    "composite_scores_per_condition": 6,
+    "total_worker_runs": 18,
+    "aggregation": "median over the 6 composite scores per condition",
+    "probe_checks_per_task": 10,
+    "probe_score_rule": "number of passed checks, equally weighted (0-10)"
+  },
+  "tasks": ["T1", "T2"],
+  "conditions": ["A", "B", "C"],
+  "replicate_count": 3,
+  "baseline_condition": "C",
+  "margin": 2.0,
+  "a_vs_b_margin": 2.0,
+  "prune_rule": "delete every text set whose median composite does NOT beat the smallest set (C) by >= 2.0 points; additionally A must beat B by >= 2.0 points to be kept instead of B",
+  "worker_model": "new-provider/hy4",
+  "worker_model_is_default": true,
+  "judge_model": "new-provider/minimax-m4-highspeed",
+  "judge_model_is_separate": true,
+  "blinding": {
+    "strip": ["branch names", "40-hex SHAs", "commit notes/messages", "/tmp/ldc-ablation absolute paths"],
+    "grade_only": ["diffs", "built artifacts"],
+    "bundle_files": ["diff.patch", "artifacts.json", "task.json"],
+    "bundle_forbidden_fields": ["condition", "replicate", "sha", "branch", "run-id"],
+    "mapping_file": "<out-dir>/../mapping.json",
+    "mapping_is_local_only": true
+  },
+  "probe": {
+    "entry": "python3 -I tests/ablation/probe.py <workspace> <T1|T2>",
+    "deterministic": true,
+    "offline": true,
+    "no_root": true,
+    "subprocess_timeout_seconds": 20
+  }
+}

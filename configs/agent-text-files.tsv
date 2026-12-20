@@ -1,0 +1,88 @@
+# path	class(R|M|J)	context(prompt|ondemand|archive)	max_bytes	disposition(delete|enforce|keep|archive)	reason
+.scratch/README.md	R	archive	2637	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/cli-ux-batch/done/01-status-json-exit-registry.md	R	archive	1616	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/cli-ux-batch/done/02-help-h-topic.md	R	archive	1162	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/cli-ux-batch/done/03-log-n-validation.md	R	archive	634	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/cli-ux-batch/done/04-sync-bell.md	R	archive	791	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/cli-ux-batch/done/05-bash-completion.md	R	archive	1293	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/cli-ux-batch/done/06-cli-parity-contract.md	R	archive	1555	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/cli-ux-batch/spec.md	R	archive	1346	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/copy-render/spec.md	R	archive	3153	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/dev-env/done/01-scaffold.md	R	archive	3107	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/dev-env/done/02-dual-arch.md	R	archive	2753	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/dev-env/done/03-wdc-wsl-delegation.md	R	archive	3127	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/dev-env/done/04-desktop-apps-and-gnome.md	R	archive	3501	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/dev-env/done/05-consistency-and-coverage.md	R	archive	3419	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/dev-env/done/06-docker-daemon-domain.md	R	archive	3252	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/dev-env/done/07-optional-groups-plan-supply-chain.md	R	archive	3386	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/dev-env/done/08-bootstrap-todo-sentinel.md	R	archive	2523	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/dev-env/done/09-guard-and-get-repo.md	R	archive	1805	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/dev-env/done/10-vp-retire-mise-languages.md	R	archive	5744	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/dev-env/done/11-wsl-comfort-leftover-cleanup.md	R	archive	4917	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/dev-env/done/12-takeover-wdc-root-opinions.md	R	archive	4536	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/dev-env/done/13-wslconf-back-to-wdc.md	R	archive	2058	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/dev-env/spec.md	R	archive	1420	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/git-free-quickstart/done/01-get-sh-remote-bootstrap.md	R	archive	1216	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/git-free-quickstart/spec.md	R	archive	1575	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/ldc-1.0.0-research/issues/done/01-parallel-docs.md	R	archive	1465	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/ldc-1.0.0-research/issues/done/02-content-batch.md	R	archive	3189	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/ldc-1.0.0-research/issues/done/03-demo-rerecord.md	R	archive	4042	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/ldc-1.0.0-research/issues/done/04-release-1.0.0-checklist.md	R	archive	4623	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/ldc-1.0.0-research/spec.md	R	archive	5293	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/optimize-batch/done/01-docker-vendor-apt-repo.md	R	archive	1471	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/optimize-batch/done/02-pin-freshness-and-sha-enforce.md	R	archive	1792	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/optimize-batch/done/03-pinned-installer-single-source.md	R	archive	1409	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/optimize-batch/done/04-batch-apt-and-vscode-fastpath.md	R	archive	1263	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/optimize-batch/done/05-cli-ux-log-rotation-debian-ci.md	R	archive	2160	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/optimize-batch/spec.md	R	archive	1344	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/takeover-simplification/done/01-exit-removal-scope.md	R	archive	6011	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/takeover-simplification/spec.md	R	archive	9702	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/upstream-borrow/done/01-run-lock.md	R	archive	2449	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/upstream-borrow/done/02-upstream-tracking.md	R	archive	2488	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/upstream-borrow/done/03-get-sh-pinning.md	R	archive	1615	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/upstream-borrow/done/04-ci-idempotent-rerun.md	R	archive	1542	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/upstream-borrow/spec.md	R	archive	1748	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/wdc-borrow/done/01-bak-rotation-cap.md	R	archive	1845	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/wdc-borrow/done/02-convergence-ledger-fast-path.md	R	archive	3039	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+.scratch/wdc-borrow/spec.md	R	archive	1596	archive	过程档案：不进上下文窗口，dev-standard §2 规定工单即档案
+AGENTS.md	J	prompt	9083	keep	注入系统提示：只留不可约判断
+CHANGELOG.md	J	ondemand	37160	keep	面向人的说明/升级/词表/撤销面
+CONTRIBUTING.md	J	ondemand	1097	keep	面向人的说明/升级/词表/撤销面
+GLOSSARY.md	J	ondemand	8184	keep	面向人的说明/升级/词表/撤销面
+README.md	J	ondemand	13327	keep	面向人的说明/升级/词表/撤销面
+docs/adr/0001-own-tree-not-fork-wdc.md	J	ondemand	1719	keep	决策取舍：删了就没有「为什么」
+docs/adr/0002-layered-application-model.md	J	ondemand	2650	keep	决策取舍：删了就没有「为什么」
+docs/adr/0003-universal-core-and-machine-reserve.md	J	ondemand	2896	keep	决策取舍：删了就没有「为什么」
+docs/adr/0004-root-user-two-phase-and-sudo-handoff.md	J	ondemand	2627	keep	决策取舍：删了就没有「为什么」
+docs/adr/0005-desktop-domain-on-demand.md	J	ondemand	3750	keep	决策取舍：删了就没有「为什么」
+docs/adr/0006-dual-arch-first-class.md	J	ondemand	2706	keep	决策取舍：删了就没有「为什么」
+docs/adr/0007-wdc-ldc-coordination.md	J	ondemand	7914	keep	决策取舍：删了就没有「为什么」
+docs/adr/0008-desktop-apps-domain.md	J	ondemand	3885	keep	决策取舍：删了就没有「为什么」
+docs/adr/0009-docker-daemon-protected-merge.md	J	ondemand	2173	keep	决策取舍：删了就没有「为什么」
+docs/adr/0010-optional-package-groups.md	J	ondemand	2070	keep	决策取舍：删了就没有「为什么」
+docs/adr/0011-asset-sha256-pins.md	J	ondemand	2049	keep	决策取舍：删了就没有「为什么」
+docs/adr/0012-unified-dev-standard.md	J	ondemand	1721	keep	决策取舍：删了就没有「为什么」
+docs/adr/0013-run-lock.md	J	ondemand	1230	keep	决策取舍：删了就没有「为什么」
+docs/adr/0014-upstream-tracking.md	J	ondemand	2471	keep	决策取舍：删了就没有「为什么」
+docs/adr/0015-copy-render-not-symlink.md	J	ondemand	6405	keep	决策取舍：删了就没有「为什么」
+docs/adr/0016-vp-retire-mise-takeover.md	J	ondemand	3004	keep	决策取舍：删了就没有「为什么」
+docs/adr/0017-languages-surface-consolidation.md	J	ondemand	3096	keep	决策取舍：删了就没有「为什么」
+docs/adr/0018-wsl-comfort-leftover-cleanup.md	J	ondemand	3703	keep	决策取舍：删了就没有「为什么」
+docs/adr/0019-docker-vendor-apt-repo.md	J	ondemand	2705	keep	决策取舍：删了就没有「为什么」
+docs/adr/0020-pin-freshness-patrol.md	J	ondemand	2567	keep	决策取舍：删了就没有「为什么」
+docs/adr/0021-convergence-ledger-fast-path.md	J	ondemand	4748	keep	决策取舍：删了就没有「为什么」
+docs/adr/0021-wsl-platform-config-back-to-wdc.md	J	ondemand	2699	keep	决策取舍：删了就没有「为什么」
+docs/adr/0022-oneshot-posture-manual-update-reconverge.md	J	ondemand	2346	keep	决策取舍：删了就没有「为什么」
+docs/adr/0023-vscode-handoff-native-sync.md	J	ondemand	2100	keep	决策取舍：删了就没有「为什么」
+docs/adr/0024-ldc-exit.md	J	ondemand	4873	keep	决策取舍：删了就没有「为什么」
+docs/adr/0025-desktop-domain-na-on-non-desktop.md	J	ondemand	3122	keep	决策取舍：删了就没有「为什么」
+docs/adr/0026-retire-posture-reversed-mechanisms.md	J	ondemand	4407	keep	决策取舍：删了就没有「为什么」
+docs/adr/0027-bootstrap-preflight-declarations-only.md	J	ondemand	1970	keep	决策取舍：删了就没有「为什么」
+docs/adr/0028-exit-apt-surface-by-install-ledger.md	J	ondemand	3622	keep	决策取舍：删了就没有「为什么」
+docs/changelog-standard.md	M	ondemand	5387	enforce	双仓同源拷贝：guard 比对 + validate 断言
+docs/cli-parity.md	M	ondemand	4383	enforce	双仓同源拷贝：guard 比对 + validate 断言
+docs/dev-standard.md	M	ondemand	8223	enforce	双仓同源拷贝：guard 比对 + validate 断言
+docs/research/windowsdeveloperconfig.md	J	ondemand	3009	keep	面向人的说明/升级/词表/撤销面
+docs/undo-table.md	J	ondemand	4477	keep	面向人的说明/升级/词表/撤销面
+docs/upgrade-v1.md	J	ondemand	4393	keep	面向人的说明/升级/词表/撤销面
+docs/upstream-ledger.md	J	ondemand	1584	keep	面向人的说明/升级/词表/撤销面

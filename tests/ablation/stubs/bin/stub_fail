@@ -1,0 +1,4 @@
+#!/bin/sh
+# 失败桩：记录调用并返回 1（dpkg-query / dpkg -s 默认「包不在装」）。
+printf '%s\n' "$0 $@" >> "${LDC_STUB_LOG:-/dev/null}"
+exit 1

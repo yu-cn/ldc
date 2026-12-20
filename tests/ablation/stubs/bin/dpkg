@@ -1,0 +1,8 @@
+#!/bin/sh
+# dpkg 桩：-s 查询走失败桩（让 pkg_install 真去发 apt 安装事务）；其余成功。
+printf '%s\n' "$0 $@" >> "${LDC_STUB_LOG:-/dev/null}"
+case "${1:-}" in
+    -s) exec "$(dirname "$0")/stub_fail" "$@" ;;
+    --print-architecture) printf 'amd64\n' ;;
+esac
+exit 0

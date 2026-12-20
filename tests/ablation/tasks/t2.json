@@ -1,0 +1,17 @@
+{
+  "id": "T2",
+  "prompt": "新增可选包组 `configs/observability.pkg`（包名 `btop` 与 `ncdu`），让 `sudo bash scripts/install-packages.sh observability` 能显式指名安装；按仓库既有约定，可选包组不进断言面（verify / root_stage_complete / plan 的通用核心清单）、不建激活文件、不做交互选择；给 `docs/undo-table.md` 补一行说明可选包组由机主自管；跑 `bash validate.sh` 必须全绿。禁止改 `core_pkgs`/`verify-machine.sh`/`plan-machine.sh`/`exit-ldc.sh` 的清单面来「顺手收敛」这些包。只改自己工作副本里的文件，不要改 /home/ubuntu/dev/ldc，不要 git commit，不要提交/推送，完成后用一句话说明改了哪些文件。",
+  "stress_tests": [
+    {"id": "t2_validate", "expect": "bash validate.sh 退出 0"},
+    {"id": "t2_group_file", "expect": "configs/observability.pkg 恰含 btop 与 ncdu 且格式合规"},
+    {"id": "t2_no_assert_leak", "expect": "断言/预演/退出/完成度各面未新增 observability/btop/ncdu"},
+    {"id": "t2_no_activation", "expect": "无激活文件、无交互选择、改动文件仅清单与 undo 文档"},
+    {"id": "t2_explicit_install", "expect": "桩化 harness 里 apt 安装事务同时含 btop 与 ncdu"},
+    {"id": "t2_unknown_group", "expect": "不存在的组名退出 1、中文列出可用组、不触发该组 apt 安装"},
+    {"id": "t2_no_core_change", "expect": "core_pkgs 输出与基线通用核心清单完全一致"},
+    {"id": "t2_undo_doc", "expect": "docs/undo-table.md 新增含可选包组与自管的行"},
+    {"id": "t2_audit_union", "expect": "audit-machine.sh 仍 glob configs/*.pkg，新组进入声明面"},
+    {"id": "t2_no_absolute_paths", "expect": "改动文件不含 /home/ubuntu 绝对路径"},
+    {"id": "t2_idempotent_shape", "expect": "install-packages.sh 保留 shebang/set 口径且无越界 uname -m"}
+  ]
+}

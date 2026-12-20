@@ -292,6 +292,7 @@ wf_list=$(
     for wf in "$ROOT"/.github/workflows/*.yml; do
         awk -v dir="$wf_dir" -v fname="${wf##*/}" '
             function indent() { return match($0, /[^ ]/) ? RSTART - 1 : -1 }
+            BEGIN { min = 99999 }   # 首个 run 块也要去公共缩进（否则含 heredoc 的块会被误判语法错）
             function flush(   i) {
                 if (n > 0) {
                     for (i = 1; i <= n; i++) print substr(blk[i], min + 1) > out
@@ -311,9 +312,10 @@ wf_list=$(
                 if ($0 ~ /^ *- / || $0 ~ /^ *-[a-z]+:/) # tab 属 IFS 空白，连续分隔符会被并掉——空字段用占位符
                 { shmode = "sh"; stname = "-" }
                 if ($0 ~ /^ *shell: *bash/) shmode = "bash"
-                if ($0 ~ /^ *-? *run: *\|/) { inblk = 1; runind = ind; out = sprintf("%s/block-%03d.sh", dir, ++k); next }
+                # 块文件名带 workflow 名：k 每次调用重置，跨 workflow 同名会互相覆盖（假绿）
+                if ($0 ~ /^ *-? *run: *\|/) { inblk = 1; runind = ind; out = sprintf("%s/%s-block-%03d.sh", dir, fname, ++k); next }
                 if ($0 ~ /^ *-? *run: *[^ ]/) {
-                    out = sprintf("%s/block-%03d.sh", dir, ++k)
+                    out = sprintf("%s/%s-block-%03d.sh", dir, fname, ++k)
                     line = $0; sub(/^ *-? *run: */, "", line)
                     print line > out; close(out)
                     printf "%s\t%s\t%s\t%s\n", out, fname, shmode, stname
@@ -411,6 +413,8 @@ else
     step 'CLI parity 契约自测（ldc 命令表）' FAIL "实现「$impl_cmds」≠ 契约「$contract_cmds」——改实现须同批改 docs/cli-parity.md（主作者位 LDC，双仓同源拷贝）"
     fail=$((fail + 1))
 fi
+# 文本面自测：散文里可机械执行的规则全部由 check-agent-text.sh 断言（声明单点/护栏/提交/CHANGELOG/ADR/CI 接线）
+if ! bash "$ROOT/scripts/check-agent-text.sh"; then fail=$((fail + 1)); fi
 }
 
 if [ "$PREFLIGHT" -eq 1 ]; then

@@ -1,0 +1,66 @@
+# claim_id	class(R|M|J)	check_id	tag
+# R=复述代码/声明或已由检查覆盖的散文（已删）；M=可机械执行（check_id 必须是 validate.sh / check-agent-text.sh 里的 step 名）；J=不可约判断（tag 须留在 AGENTS.md）
+m01	M	文本面/注入面预算	AGENTS.md 注入面字节预算
+m02	M	文本面/文档清单齐备	文档清单登记
+m03	M	文本面/声明检查账本	声明/检查账本
+m04	M	文本面/钉子单点	版本钉子单一来源
+m05	M	文本面/架构单点	架构适配单点
+m06	M	文本面/脚本头	#!/usr/bin/env bash + set -uo pipefail
+m07	M	文本面/输出口径	输出口径统一 phase/step
+m08	M	文本面/身份与自留地护栏	git 身份不入仓库
+m09	M	文本面/落点备份护栏	覆盖落点前必备份 .bak
+m10	M	文本面/可选组不进断言	可选包组不进断言面
+m11	M	文本面/退出码语义	0 就绪 / 1 失败 / 2 有待办
+m12	M	文本面/无本机路径与凭据	提交内容自查
+m13	M	文本面/把关接线	pre-commit 与 CI 双把关
+m14	M	架构映射自测（ldc_arch）	双架构一等公民
+m15	M	版本匹配自测（version_matches）	钉子版本匹配边界
+m16	M	落点状态自测（dotfiles_entry_state）	dotfiles 落点是模板的渲染拷贝
+m17	M	渲染账本自测（render_state/drift_direction）	落点漂移分流
+m18	M	落点映射自测（dotfiles_map）	dotfiles_map 模板在位
+m19	M	声明表自测（user_tools / compat_links）	声明表同读五张表
+m20	M	退出面记账自测（apt_ledger）	apt 按记账卸载
+m21	M	daemon 合并自测（受保护合并）	daemon.json 只做受保护合并
+m22	M	CLI 帮助自测（ldc 总览列全子命令）	CLI 帮助总览
+m23	M	CLI parity 契约自测（ldc 命令表）	CLI parity 契约
+m24	M	工作流 run 脚本语法自测	CI run 块语法
+m25	M	仓内函数调用自测（命令位置的函数均有定义）	未定义函数静默空转
+m26	M	CLI 建议自测（ldc 错命令）	错命令建议
+m27	M	判定行自测（bootstrap_verdict）	bootstrap 判定行
+m28	M	迁移抽取自测（bashrc_local_extract）	.bashrc.local 迁移抽取
+m29	M	文本面/散文中文	文档/注释/输出全中文
+m30	M	文本面/提交信息	Conventional Commits 1.0.0
+m31	M	文本面/提交信息接线	钩子纪律
+m32	M	文本面/CHANGELOG 格式	CHANGELOG 同步与格式规范
+m33	M	文本面/ADR 编号与引用	ADR 编号/文件名/中文/锚点存在性
+m34	M	文本面/绝不重启 docker	绝不自动重启 docker
+m35	M	文本面/独立 sudo 运行	install-packages.sh 可独立 sudo bash
+m36	M	文本面/执行位护栏	UNC 写剥执行位、钩子静默跳过
+m37	M	文本面/仓名小写	仓名一律小写
+r01	R	deleted	声明表在 scripts/lib/common.sh
+r02	R	deleted	install-packages.sh 必须可独立 sudo bash 运行
+r03	R	deleted	五钉子的 sha256 行
+r04	R	deleted	新增声明项只改表，不要在四个脚本里各抄一份
+r05	R	deleted	文档、脚本注释、脚本输出全中文
+r06	R	deleted	.githooks/pre-commit 为有意的 POSIX sh
+r07	R	deleted	root 阶段完成度只有 root_stage_report 一个判定源
+r08	R	deleted	daemon.json jq 递归合并
+r09	R	deleted	不建激活文件、不做交互选择
+r10	R	deleted	bash validate.sh
+r11	R	deleted	bash scripts/plan-machine.sh
+r12	R	deleted	仓库缺席不再影响系统配置
+r13	R	deleted	Windows 侧经 \\wsl.localhost 的写操作会剥 Linux 执行位
+r14	R	deleted	结构速览
+r15	R	deleted	红线（改动前自查）
+r16	R	deleted	已知坑
+j01	J	judgment	一次性配置
+j02	J	judgment	漂移是合法状态
+j03	J	judgment	新决策先写 ADR 再动代码
+j04	J	judgment	短、含取舍与「拒绝的替代」
+j05	J	judgment	主作者位在 LDC
+j06	J	judgment	同日双改
+j07	J	judgment	入口契约
+j08	J	judgment	不替用户做首次 commit
+j09	J	judgment	不要把 SKIP/PENDING 说成 OK
+j10	J	judgment	同一时刻一个仓库只归一个会话改动
+j11	J	judgment	不重写 apt/dpkg 已有的能力

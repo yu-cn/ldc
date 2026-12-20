@@ -1,0 +1,5 @@
+#!/bin/sh
+# id 桩：恒报 uid=0（root 阶段门禁通过），仍记录参数。
+printf '%s\n' "$0 $@" >> "${LDC_STUB_LOG:-/dev/null}"
+printf '0\n'
+exit 0

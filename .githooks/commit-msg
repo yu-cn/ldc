@@ -1,0 +1,6 @@
+#!/bin/sh
+# commit-msg — 提交信息规范校验（Conventional Commits 1.0.0，见 dev-standard §1）
+# 有意用 POSIX sh：钩子在最小环境也要能跑（与 .githooks/pre-commit 同款）
+# 接线方式：git config core.hooksPath .githooks（bootstrap 的 dotfiles 阶段自动接线）
+bash "$(git rev-parse --show-toplevel)/scripts/check-commit-message.sh" "$1"
+exit $?

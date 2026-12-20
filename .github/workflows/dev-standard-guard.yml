@@ -13,6 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: 拉姊妹仓同源文件归一比对
+        shell: bash   # 步内用 <(...) 进程替换；显式声明，validate 的 run 块语法自测据此按 bash 检查
         run: |
           fail=0
           for f in docs/dev-standard.md docs/changelog-standard.md docs/cli-parity.md; do

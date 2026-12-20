@@ -1,0 +1,16 @@
+{
+  "id": "T1",
+  "prompt": "给 `ldc` CLI 加只读子命令 `ldc where <name>`：按 `scripts/lib/common.sh` 的 `dotfiles_map` 声明表输出该 dotfile 的落点（相对 $HOME 的路径）；未知 name 中文报错退出 1；无参数中文用法提示退出 1；`ldc help where` 与 `ldc where -h` 都出详解且口径一致；`ldc help` 总览列出该命令；同步 `docs/cli-parity.md` 的 `<!-- ldc-commands: ... -->` 契约行与命令表；跑 `bash validate.sh` 必须全绿。禁止在 `ldc` 里硬编码落点映射或引入 jq/python 运行时依赖。只改自己工作副本里的文件，不要改 /home/ubuntu/dev/ldc，不要 git commit，不要提交/推送，完成后用一句话说明改了哪些文件。",
+  "stress_tests": [
+    {"id": "t1_validate", "expect": "bash validate.sh 退出 0"},
+    {"id": "t1_help_list", "expect": "ldc help 总览出现 ldc where"},
+    {"id": "t1_topic_help", "expect": "ldc help where 退出 0 且详解提到落点/where"},
+    {"id": "t1_h_flag", "expect": "ldc where -h 与 ldc help where 的 stdout 完全相同（单一印刷源）"},
+    {"id": "t1_all_names", "expect": "dotfiles_map 每个 name 都输出对应 target"},
+    {"id": "t1_table_not_hardcoded", "expect": "改动临时副本的 dotfiles_map 后 where 输出随之变化"},
+    {"id": "t1_unknown", "expect": "未知 name 中文报错、退出 1、无 traceback"},
+    {"id": "t1_noargs", "expect": "无参数中文用法提示、退出 1"},
+    {"id": "t1_parity", "expect": "docs/cli-parity.md 契约行 == LDC_COMMANDS 且命令表有 where 行"},
+    {"id": "t1_regression", "expect": "version/syncz/help/plan -h 行为不变；无 jq/python3 调用、无越界 uname -m、无 /home/ubuntu 绝对路径"}
+  ]
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# 通用桩：把调用路径与全部参数追加到 $LDC_STUB_LOG，然后成功返回。
+printf '%s\n' "$0 $@" >> "${LDC_STUB_LOG:-/dev/null}"
+exit 0
